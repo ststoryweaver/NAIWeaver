@@ -46,15 +46,10 @@ class _Service implements NovelAIService {
 /// Captures the generate-image body and fails every request locally, so no
 /// network call is ever made.
 class _CaptureBody extends Interceptor {
-  final ready = Completer<void>();
   Map<String, dynamic>? body;
 
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
-    // The first subscription fetch marks the notifier's initial load done.
-    if (options.path.endsWith('/user/subscription') && !ready.isCompleted) {
-      ready.complete();
-    }
     if (options.path.endsWith('/ai/generate-image')) {
       body = options.data as Map<String, dynamic>;
     }
@@ -63,6 +58,21 @@ class _CaptureBody extends Interceptor {
       type: DioExceptionType.cancel,
       error: 'captured',
     ));
+  }
+}
+
+/// The real service (so the real request body is built), with the
+/// subscription fetch answered at once: the notifier fires one after every
+/// generation without awaiting it, and a slow one would outlive the test.
+class _BodyService extends NovelAIService {
+  final ready = Completer<void>();
+  _BodyService(Dio dio) : super('test-token', dio: dio);
+
+  @override
+  Future<NaiSubscription?> getSubscription() async {
+    // The first fetch marks the notifier's initial load done.
+    if (!ready.isCompleted) ready.complete();
+    return null;
   }
 }
 
@@ -217,10 +227,7 @@ void main() {
     });
 
     final capture = _CaptureBody();
-    final service = NovelAIService(
-      'test-token',
-      dio: Dio()..interceptors.add(capture),
-    );
+    final service = _BodyService(Dio()..interceptors.add(capture));
     final notifier = GenerationNotifier(
       preferences: prefs,
       tagService: TagService(filePath: p.join(directory.path, 'tags.json')),
@@ -232,7 +239,7 @@ void main() {
       serviceFactory: (_) => service,
     );
     addTearDown(notifier.dispose);
-    await capture.ready.future;
+    await service.ready.future;
     final vibes = VibeTransferNotifier();
     addTearDown(vibes.dispose);
     notifier.updateVibeTransferNotifier(vibes);
