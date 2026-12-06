@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:naiweaver/core/services/tag_service.dart';
@@ -61,6 +64,72 @@ void main() {
         ),
       );
       expect(character.text, 'scenery, 1girl, red hair, ');
+    });
+  });
+
+  group('TagSuggestionHelper mid-text editing', () {
+    TextEditingController at(String text, int offset) =>
+        TextEditingController.fromValue(
+          TextEditingValue(
+            text: text,
+            selection: TextSelection.collapsed(offset: offset),
+          ),
+        );
+
+    test('replaces only the tag under the cursor and reuses its separator',
+        () {
+      const text = '1girl, smi, red hair';
+      final c = at(text, text.indexOf('smi') + 3);
+      TagSuggestionHelper.applyTag(c, _tag('smile'));
+      expect(c.text, '1girl, smile, red hair');
+      // Cursor sits right after the tag's separator, before the next tag.
+      expect(c.selection.baseOffset, '1girl, smile, '.length);
+    });
+
+    test('mid-text insert without a following space keeps the text intact',
+        () {
+      const text = 'smi,red hair';
+      final c = at(text, 3);
+      TagSuggestionHelper.applyTag(c, _tag('smile'));
+      expect(c.text, 'smile,red hair');
+      expect(c.selection.baseOffset, 'smile,'.length);
+    });
+
+    test('saved character expansion mid-text reuses the separator', () {
+      const text = 'scenery, ali, night';
+      final c = at(text, text.indexOf('ali') + 3);
+      TagSuggestionHelper.applyTag(
+        c,
+        DanbooruTag(
+          tag: 'Alice',
+          count: 0,
+          typeName: 'saved_character',
+          expansion: '1girl, red hair',
+        ),
+      );
+      expect(c.text, 'scenery, 1girl, red hair, night');
+      expect(c.selection.baseOffset, 'scenery, 1girl, red hair, '.length);
+    });
+
+    test('getSuggestions reads the tag under the cursor, not the last one',
+        () async {
+      final dir = await Directory.systemTemp.createTemp('tag_helper_');
+      addTearDown(() => dir.delete(recursive: true));
+      final file = File('${dir.path}/tags.json');
+      await file.writeAsString(jsonEncode([
+        DanbooruTag(tag: 'smile', count: 100).toJson(),
+        DanbooruTag(tag: 'red hair', count: 100).toJson(),
+      ]));
+      final tagService = TagService(filePath: file.path);
+      await tagService.loadTags();
+      const text = '1girl, smi, red hair';
+      final result = TagSuggestionHelper.getSuggestions(
+        text: text,
+        selection: TextSelection.collapsed(offset: text.indexOf('smi') + 3),
+        tagService: tagService,
+      );
+      expect(result.query, 'smi');
+      expect(result.suggestions.map((t) => t.tag), contains('smile'));
     });
   });
 }
