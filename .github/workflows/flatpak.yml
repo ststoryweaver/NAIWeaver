@@ -41,6 +41,8 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze --no-pub
       - run: flutter test --no-pub
+      - name: Provide ONNX Runtime 1.22.0
+        run: bash scripts/provide-onnxruntime.sh linux
       - name: Build Linux bundle
         run: flutter build linux --release --dart-define=DEFAULT_LOCALE="$BUILD_LOCALE"
       - name: Build and check Flatpak
