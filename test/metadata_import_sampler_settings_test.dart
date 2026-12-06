@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:naiweaver/core/models/nai_model.dart';
 import 'package:naiweaver/core/utils/image_utils.dart';
 import 'package:naiweaver/features/generation/services/metadata_import_service.dart';
 
@@ -149,5 +150,25 @@ void main() {
 
     // NovelAI's own chunk on disk is byte-identical.
     expect(img.decodePng(bytes)!.textData!['Comment'], naiComment);
+  });
+
+  test('a V5 Curated inpaint re-imports as V5 Curated, not V4.5', () async {
+    final file = await pngWith({
+      'prompt': '1girl',
+      'width': 832,
+      'height': 1216,
+      'model': 'nai-diffusion-4-5-curated-inpainting',
+      'base_model': 'nai-diffusion-5-curated',
+    }, naiComment: jsonEncode({'prompt': '1girl', 'width': 832}));
+    final r = await service.parseImageMetadata(file, smartStyleImport: false);
+    expect(NaiModel.tryParse(r.model), NaiModel.v5Curated);
+
+    // Older inpaints without the key still fall back to the wire id.
+    final old = await pngWith({
+      'prompt': '1girl',
+      'model': 'nai-diffusion-4-5-curated-inpainting',
+    });
+    final r2 = await service.parseImageMetadata(old, smartStyleImport: false);
+    expect(NaiModel.tryParse(r2.model), NaiModel.v45Curated);
   });
 }

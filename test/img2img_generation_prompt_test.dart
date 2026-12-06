@@ -120,7 +120,34 @@ void main() {
       final characters = args[#characters] as List<NaiCharacter>;
       expect(characters.single.prompt, 'boy, sitting');
       expect(characters.single.uc, 'blurry');
+      // Inpaints note the selected model for re-import; img2img's `model`
+      // already is it.
+      expect(notifier.lastMetadata!['base_model'],
+          mask == null ? isNull : notifier.state.model.id);
     }
+
+    // V5 Curated inpaints through V4.5 Curated's wire model; the saved
+    // record must still say V5 Curated so re-import keeps it.
+    notifier.updateSettings(model: NaiModel.v5Curated);
+    await notifier.generateImg2Img(
+      Img2ImgRequest(
+        prompt: 'x',
+        negativePrompt: '',
+        width: 64,
+        height: 64,
+        scale: 5,
+        steps: 28,
+        sampler: 'k_euler_ancestral',
+        sourceImageBase64: 'c3Jj',
+        maskBase64: 'bWFzaw==',
+        strength: 0.5,
+        noise: 0,
+        colorCorrect: true,
+        maskBlur: 0,
+      ),
+    );
+    expect(service.lastArgs![#model], NaiModel.v5Curated);
+    expect(notifier.lastMetadata!['base_model'], NaiModel.v5Curated.id);
   });
 
   test('the request builder keeps the style negative separate', () async {
