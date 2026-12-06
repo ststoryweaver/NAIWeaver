@@ -10,6 +10,7 @@ import '../../../core/services/reference_library_service.dart';
 import '../../../core/l10n/l10n_extensions.dart';
 import '../../../core/theme/theme_extensions.dart';
 import '../../../core/widgets/vision_slider.dart';
+import '../../../core/utils/image_export.dart';
 import '../../../core/utils/responsive.dart';
 import '../models/director_reference.dart';
 import '../providers/director_ref_notifier.dart';
@@ -630,6 +631,18 @@ class _SavedRefCard extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Icon(Icons.add_circle_outline,
                   size: 18, color: t.accent),
+            ),
+          ),
+          Tooltip(
+            message: context.l.refExportImage,
+            child: GestureDetector(
+              onTap: () => exportOriginalImage(
+                  context, saved.reference.originalImageBytes, saved.name),
+              child: Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Icon(Icons.file_download_outlined,
+                    size: 16, color: t.textDisabled),
+              ),
             ),
           ),
           GestureDetector(

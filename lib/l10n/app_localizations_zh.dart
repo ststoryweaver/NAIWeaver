@@ -1333,6 +1333,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get refExportImage => '导出原图';
+
+  @override
   String get packTitle => 'NAIWeaver 资源包';
 
   @override

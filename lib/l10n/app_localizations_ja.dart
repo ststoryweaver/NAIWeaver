@@ -1339,6 +1339,9 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get refExportImage => '元画像を書き出す';
+
+  @override
   String get packTitle => 'NAIWEAVERパック';
 
   @override

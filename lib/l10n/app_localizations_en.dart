@@ -1370,6 +1370,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get refExportImage => 'Export original image';
+
+  @override
   String get packTitle => 'NAIWEAVER PACKS';
 
   @override
