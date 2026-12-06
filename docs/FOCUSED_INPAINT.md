@@ -106,10 +106,12 @@ the masked area is a blend of old and new. If seams show up in practice, the
 site's outward bleed is the documented alternative.
 
 The output is always the full image at the inpaint output size. The saved
-PNG keeps NovelAI's text chunks from the crop result, and the app's metadata
-gets a `focused_inpaint` record (crop rectangle and full size) so the
-request `width`/`height` (the crop's generation size) are not mistaken for
-the image's size.
+PNG keeps NovelAI's text chunks from the crop result unchanged (so its
+`Comment` still records the crop's generation size). The app's own record
+(the `NAIWeaver` chunk, which readers overlay on top of `Comment`) gets the
+full output size as `width`/`height`, and a `focused_inpaint` record holding
+the crop rectangle plus the generation size as `gen_width`/`gen_height`, so
+the gallery, "Prompt" import and drag-and-drop all see the image's real size.
 
 ## 3. Unverified
 

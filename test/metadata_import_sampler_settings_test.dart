@@ -21,9 +21,13 @@ void main() {
     if (await tmp.exists()) await tmp.delete(recursive: true);
   });
 
-  Future<File> pngWith(Map<String, dynamic> comment) async {
-    final plain = Uint8List.fromList(
-        img.encodePng(img.Image(width: 4, height: 4)));
+  /// [naiComment] simulates NovelAI's own Comment chunk already in the
+  /// bytes; the app record then goes into the separate NAIWeaver chunk.
+  Future<File> pngWith(Map<String, dynamic> comment,
+      {String? naiComment}) async {
+    final base = img.Image(width: 4, height: 4);
+    if (naiComment != null) base.textData = {'Comment': naiComment};
+    final plain = Uint8List.fromList(img.encodePng(base));
     final withMeta = injectMetadata({'bytes': plain, 'metadata': comment});
     final file = File('${tmp.path}/gen.png');
     await file.writeAsBytes(withMeta);
@@ -107,5 +111,43 @@ void main() {
     final file = await pngWith({'prompt': 'x', 'cfg_rescale': 0.5});
     final meta = extractMetadata(await file.readAsBytes())!;
     expect(jsonDecode(meta['Comment']!)['cfg_rescale'], 0.5);
+  });
+
+  test('a focused inpaint imports the full image size, Comment untouched',
+      () async {
+    // NovelAI generated a 1024x1024 crop; the saved image is the 2048x1536
+    // composite. NovelAI's Comment keeps the crop size; the app record wins.
+    final naiComment = jsonEncode({
+      'prompt': '1girl',
+      'uc': 'lowres',
+      'width': 1024,
+      'height': 1024,
+      'steps': 28,
+    });
+    final file = await pngWith({
+      'prompt': '1girl',
+      'uc': 'lowres',
+      'width': 2048,
+      'height': 1536,
+      'steps': 28,
+      'focused_inpaint': {
+        'crop': {'x': 512, 'y': 256, 'width': 1024, 'height': 1024},
+        'gen_width': 1024,
+        'gen_height': 1024,
+      },
+    }, naiComment: naiComment);
+    final bytes = await file.readAsBytes();
+
+    final r = await service.parseImageMetadata(file, smartStyleImport: false);
+    expect(r.width, 2048);
+    expect(r.height, 1536);
+
+    // The merged reader view (gallery chip, drag-and-drop) has the full size.
+    final merged = parseCommentJson(extractMetadata(bytes)!['Comment']!)!;
+    expect([merged['width'], merged['height']], [2048, 1536]);
+    expect(merged['focused_inpaint']['gen_width'], 1024);
+
+    // NovelAI's own chunk on disk is byte-identical.
+    expect(img.decodePng(bytes)!.textData!['Comment'], naiComment);
   });
 }

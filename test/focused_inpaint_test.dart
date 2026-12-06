@@ -365,6 +365,46 @@ void main() {
       expect([plain.width, plain.height], [w, h]);
     });
 
+    test('metadata records the full size and moves the crop size aside',
+        () async {
+      const w = 512, h = 512;
+      final session = Img2ImgSession(
+        sourceImageBytes:
+            Uint8List.fromList(img.encodePng(noiseImage(w, h, seed: 4))),
+        sourceWidth: w,
+        sourceHeight: h,
+        maskStrokes: const [
+          MaskStroke(points: [Offset(0.5, 0.5)], radius: 0.03),
+        ],
+      );
+      final request = await Img2ImgRequestBuilder.build(
+        session: session,
+        targetWidth: w,
+        targetHeight: h,
+        focusedInpaint: true,
+      );
+      final job = request.focusedInpaint!;
+      // What NovelAIService returns: the request's (crop) size.
+      final sent = <String, dynamic>{
+        'prompt': 'x',
+        'width': request.width,
+        'height': request.height,
+        'seed': 1,
+      };
+      final meta = job.applyToMetadata(sent);
+      expect(meta['width'], w);
+      expect(meta['height'], h);
+      expect(meta['prompt'], 'x');
+      expect(meta['seed'], 1);
+      final fi = meta['focused_inpaint'] as Map<String, dynamic>;
+      expect(fi['gen_width'], request.width);
+      expect(fi['gen_height'], request.height);
+      expect(fi['crop'], job.crop.toJson());
+      expect(fi.keys, unorderedEquals(['crop', 'gen_width', 'gen_height']));
+      // The input map (NovelAI's view) is not mutated.
+      expect(sent['width'], request.width);
+    });
+
     test('the crop request keeps the Color Correct and strength settings',
         () async {
       const w = 512, h = 512;

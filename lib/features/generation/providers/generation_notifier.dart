@@ -1953,7 +1953,7 @@ class GenerationNotifier extends ChangeNotifier {
       final focus = request.focusedInpaint;
       if (focus != null) {
         finalBytes = await FocusedInpaint.composite(focus, finalBytes);
-        metadata = {...metadata, 'focused_inpaint': focus.toMetadata()};
+        metadata = focus.applyToMetadata(metadata);
       }
 
       _lastMetadata = metadata;
