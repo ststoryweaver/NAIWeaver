@@ -10,6 +10,7 @@ import '../../../generation/widgets/character_shelf.dart';
 import '../../../generation/widgets/settings_panel.dart';
 import '../models/img2img_session.dart';
 import '../providers/img2img_notifier.dart';
+import 'focused_inpaint_controls.dart';
 
 class Img2ImgSettingsPanel extends StatefulWidget {
   final TextEditingController promptController;
@@ -128,6 +129,8 @@ class _Img2ImgSettingsPanelState extends State<Img2ImgSettingsPanel> {
                 t: t,
                 asInteger: true,
               ),
+              const SizedBox(height: 8),
+              const FocusedInpaintControls(),
             ],
 
             const SizedBox(height: 12),
