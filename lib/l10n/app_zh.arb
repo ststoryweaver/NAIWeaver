@@ -1215,6 +1215,9 @@
   "img2imgOutputRes": "输出分辨率",
   "img2imgResetRes": "重置为原图",
   "img2imgChangeRes": "更改",
+  "img2imgLeaveTitle": "离开此图像？",
+  "img2imgLeaveMessage": "已绘制的蒙版和生成结果将被丢弃。",
+  "img2imgLeaveConfirm": "丢弃",
 
   "duplicateImageWarning": "生成的图像与上次完全相同——请尝试更换种子或检查氛围迁移/参考图",
   "duplicateImageRandomize": "随机化",

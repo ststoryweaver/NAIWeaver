@@ -3425,6 +3425,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get img2imgChangeRes => '更改';
 
   @override
+  String get img2imgLeaveTitle => '离开此图像？';
+
+  @override
+  String get img2imgLeaveMessage => '已绘制的蒙版和生成结果将被丢弃。';
+
+  @override
+  String get img2imgLeaveConfirm => '丢弃';
+
+  @override
   String get duplicateImageWarning => '生成的图像与上次完全相同——请尝试更换种子或检查氛围迁移/参考图';
 
   @override

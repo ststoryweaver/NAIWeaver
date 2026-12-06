@@ -1220,6 +1220,9 @@
   "img2imgOutputRes": "OUTPUT RESOLUTION",
   "img2imgResetRes": "Reset to source",
   "img2imgChangeRes": "CHANGE",
+  "img2imgLeaveTitle": "Leave this image?",
+  "img2imgLeaveMessage": "Your painted mask and generated result will be discarded.",
+  "img2imgLeaveConfirm": "Discard",
 
   "duplicateImageWarning": "Image identical to last generation — try a different seed or check your vibes/references",
   "duplicateImageRandomize": "Randomize",

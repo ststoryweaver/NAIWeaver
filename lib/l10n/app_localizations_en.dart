@@ -3499,6 +3499,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get img2imgChangeRes => 'CHANGE';
 
   @override
+  String get img2imgLeaveTitle => 'Leave this image?';
+
+  @override
+  String get img2imgLeaveMessage =>
+      'Your painted mask and generated result will be discarded.';
+
+  @override
+  String get img2imgLeaveConfirm => 'Discard';
+
+  @override
   String get duplicateImageWarning =>
       'Image identical to last generation — try a different seed or check your vibes/references';
 

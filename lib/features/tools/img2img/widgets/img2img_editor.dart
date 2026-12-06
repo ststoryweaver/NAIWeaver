@@ -5,6 +5,7 @@ import '../../../../core/l10n/l10n_extensions.dart';
 import '../../../../core/theme/theme_extensions.dart';
 import '../../../../core/utils/app_snackbar.dart';
 import '../../../../core/utils/responsive.dart';
+import '../../../../core/widgets/confirm_dialog.dart';
 import '../../../generation/providers/generation_notifier.dart';
 import '../../canvas/providers/canvas_notifier.dart';
 import '../../canvas/services/canvas_gallery_service.dart';
@@ -309,7 +310,7 @@ class _Img2ImgEditorState extends State<Img2ImgEditor> {
         children: [
           IconButton(
             icon: Icon(Icons.arrow_back, size: 16, color: t.textDisabled),
-            onPressed: () => img2imgNotifier.clearSession(),
+            onPressed: () => _confirmLeave(context, img2imgNotifier),
             tooltip: l.img2imgBackToPicker,
           ),
           const Spacer(),
@@ -475,6 +476,26 @@ class _Img2ImgEditorState extends State<Img2ImgEditor> {
         ],
       ),
     );
+  }
+
+  /// Back to the source picker. Leaving drops the mask and any result, so
+  /// ask first when there is something to lose.
+  Future<void> _confirmLeave(BuildContext context, Img2ImgNotifier img2imgNotifier) async {
+    final session = img2imgNotifier.session;
+    final hasWork = session != null &&
+        (session.hasMask || session.resultImageBytes != null);
+    if (hasWork) {
+      final l = context.l;
+      final confirm = await showConfirmDialog(
+        context,
+        title: l.img2imgLeaveTitle,
+        message: l.img2imgLeaveMessage,
+        confirmLabel: l.img2imgLeaveConfirm,
+        cancelLabel: l.commonCancel,
+      );
+      if (confirm != true) return;
+    }
+    img2imgNotifier.clearSession();
   }
 
   void _openCanvasEditor(BuildContext context, Img2ImgNotifier img2imgNotifier) async {

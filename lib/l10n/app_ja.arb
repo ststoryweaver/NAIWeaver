@@ -1143,6 +1143,9 @@
   "img2imgOutputRes": "出力解像度",
   "img2imgResetRes": "ソースにリセット",
   "img2imgChangeRes": "変更",
+  "img2imgLeaveTitle": "この画像を閉じますか？",
+  "img2imgLeaveMessage": "描いたマスクと生成結果は破棄されます。",
+  "img2imgLeaveConfirm": "破棄",
 
   "duplicateImageWarning": "前回と同一の画像が生成されました — シードを変更するか、バイブ/リファレンスを確認してください",
   "duplicateImageRandomize": "ランダム化",
