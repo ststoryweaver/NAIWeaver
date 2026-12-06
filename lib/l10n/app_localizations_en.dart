@@ -2042,6 +2042,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get img2imgMaskBlur => 'MASK BLUR';
 
   @override
+  String get img2imgColorCorrect => 'COLOR CORRECT';
+
+  @override
   String get img2imgSourceInfo => 'SOURCE';
 
   @override

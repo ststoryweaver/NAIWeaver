@@ -25,6 +25,7 @@ class Img2ImgRequest {
   final String? maskBase64;
   final double strength;
   final double noise;
+  final bool colorCorrect;
   final int maskBlur;
   final String? promptPrefix;
   final String? promptSuffix;
@@ -45,6 +46,7 @@ class Img2ImgRequest {
     this.maskBase64,
     required this.strength,
     required this.noise,
+    required this.colorCorrect,
     required this.maskBlur,
     this.promptPrefix,
     this.promptSuffix,
@@ -109,6 +111,7 @@ class Img2ImgRequestBuilder {
       maskBase64: maskBase64,
       strength: session.settings.strength,
       noise: session.settings.noise,
+      colorCorrect: session.settings.colorCorrect,
       maskBlur: session.settings.maskBlur,
       promptPrefix: promptPrefix,
       promptSuffix: promptSuffix,

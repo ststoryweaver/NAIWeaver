@@ -26,6 +26,7 @@ class Img2ImgNotifier extends ChangeNotifier {
       name: name,
       strength: s.strength,
       noise: s.noise,
+      colorCorrect: s.colorCorrect,
       maskBlur: s.maskBlur,
     ));
     notifyListeners();
@@ -37,6 +38,7 @@ class Img2ImgNotifier extends ChangeNotifier {
       settings: Img2ImgSettings(
         strength: preset.strength,
         noise: preset.noise,
+        colorCorrect: preset.colorCorrect,
         maskBlur: preset.maskBlur,
       ),
     );
@@ -265,6 +267,14 @@ class Img2ImgNotifier extends ChangeNotifier {
     if (_session == null) return;
     _session = _session!.copyWith(
       settings: _session!.settings.copyWith(noise: value),
+    );
+    notifyListeners();
+  }
+
+  void setColorCorrect(bool value) {
+    if (_session == null) return;
+    _session = _session!.copyWith(
+      settings: _session!.settings.copyWith(colorCorrect: value),
     );
     notifyListeners();
   }

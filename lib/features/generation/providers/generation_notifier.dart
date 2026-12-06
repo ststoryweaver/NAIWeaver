@@ -1920,6 +1920,7 @@ class GenerationNotifier extends ChangeNotifier {
         maskBase64: request.maskBase64,
         img2imgStrength: request.strength,
         img2imgNoise: request.noise,
+        img2imgColorCorrect: request.colorCorrect,
         maskBlur: request.maskBase64 != null ? request.maskBlur : null,
         // Schedule / rescale / Variety+ are session-wide sampler settings, so
         // img2img and inpaint honour them the same as txt2img (issue #35).

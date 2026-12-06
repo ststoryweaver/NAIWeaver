@@ -4,12 +4,14 @@ class Img2ImgPreset {
   final String name;
   final double strength;
   final double noise;
+  final bool colorCorrect;
   final int maskBlur;
 
   const Img2ImgPreset({
     required this.name,
     this.strength = 1.0,
     this.noise = 0.0,
+    this.colorCorrect = true,
     this.maskBlur = 0,
   });
 
@@ -17,6 +19,7 @@ class Img2ImgPreset {
     'name': name,
     'strength': strength,
     'noise': noise,
+    'colorCorrect': colorCorrect,
     'maskBlur': maskBlur,
   };
 
@@ -24,6 +27,7 @@ class Img2ImgPreset {
     name: json['name'] as String,
     strength: (json['strength'] as num?)?.toDouble() ?? 1.0,
     noise: (json['noise'] as num?)?.toDouble() ?? 0.0,
+    colorCorrect: json['colorCorrect'] as bool? ?? true,
     maskBlur: json['maskBlur'] as int? ?? 0,
   );
 
