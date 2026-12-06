@@ -111,6 +111,9 @@ void main() {
       final args = service.lastArgs;
       expect(args, isNotNull, reason: 'mask: $mask');
       expect(args![#action], mask == null ? 'img2img' : 'infill');
+      // The Color Correct switch is handed to the service (which only puts
+      // it in infill bodies).
+      expect(args[#img2imgColorCorrect], isTrue);
       expect(args[#prompt], '1girl, red hair');
       // Style negative is appended after processing, untouched, as on txt2img.
       expect(args[#negativePrompt], 'lowres, blurry, style neg __kept__');
