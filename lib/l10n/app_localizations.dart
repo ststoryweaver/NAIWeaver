@@ -6512,6 +6512,24 @@ abstract class AppLocalizations {
   /// **'CHANGE'**
   String get img2imgChangeRes;
 
+  /// No description provided for @img2imgFocusedInpaint.
+  ///
+  /// In en, this message translates to:
+  /// **'FOCUSED INPAINT'**
+  String get img2imgFocusedInpaint;
+
+  /// No description provided for @img2imgFocusedInpaintDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Inpaints a crop around the mask at about 1 MP for more detail, then pastes it back. Nothing outside the mask changes.'**
+  String get img2imgFocusedInpaintDesc;
+
+  /// No description provided for @img2imgFocusContext.
+  ///
+  /// In en, this message translates to:
+  /// **'CONTEXT AREA'**
+  String get img2imgFocusContext;
+
   /// No description provided for @duplicateImageWarning.
   ///
   /// In en, this message translates to:

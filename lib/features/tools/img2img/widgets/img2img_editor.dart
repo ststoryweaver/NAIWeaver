@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../../../core/l10n/l10n_extensions.dart';
+import '../../../../core/services/preferences_service.dart';
 import '../../../../core/theme/theme_extensions.dart';
 import '../../../../core/utils/app_snackbar.dart';
 import '../../../../core/utils/responsive.dart';
@@ -591,6 +592,7 @@ class _Img2ImgEditorState extends State<Img2ImgEditor> {
     try {
       // Build the request using current generation settings for resolution
       final genState = genNotifier.state;
+      final prefs = context.read<PreferencesService>();
 
       final styleResult = GenerationNotifier.resolveStyles(
         isStyleEnabled: genState.isStyleEnabled,
@@ -615,6 +617,8 @@ class _Img2ImgEditorState extends State<Img2ImgEditor> {
         characters: genState.characters,
         interactions: genState.interactions,
         useCoords: genState.characters.isNotEmpty ? !genState.autoPositioning : false,
+        focusedInpaint: prefs.focusedInpaint,
+        focusContext: prefs.focusedInpaintContext,
       );
 
       final resultBytes = await genNotifier.generateImg2Img(
