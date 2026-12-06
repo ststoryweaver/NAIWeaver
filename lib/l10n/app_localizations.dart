@@ -3802,12 +3802,6 @@ abstract class AppLocalizations {
   /// **'MASK BLUR'**
   String get img2imgMaskBlur;
 
-  /// No description provided for @img2imgColorCorrect.
-  ///
-  /// In en, this message translates to:
-  /// **'COLOR CORRECT'**
-  String get img2imgColorCorrect;
-
   /// No description provided for @img2imgSourceInfo.
   ///
   /// In en, this message translates to:

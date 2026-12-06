@@ -2003,9 +2003,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get img2imgMaskBlur => 'マスクブラー';
 
   @override
-  String get img2imgColorCorrect => '色補正';
-
-  @override
   String get img2imgSourceInfo => 'ソース';
 
   @override
