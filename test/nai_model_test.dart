@@ -218,6 +218,31 @@ void main() {
       expect(k(NaiModel.v45Full, opusFull, w: 1024, h: 1024), NaiCostKind.free);
     });
 
+    test('a Precise Reference or a fifth vibe is never free', () {
+      NaiCostKind withExtras(NaiModel m, NaiSubscription? s,
+              {int refs = 0, int vibes = 0}) =>
+          estimateCostKind(
+              model: m,
+              width: 832,
+              height: 1216,
+              steps: 28,
+              subscription: s,
+              preciseReferences: refs,
+              vibes: vibes);
+      expect(
+          withExtras(NaiModel.v45Full, opusFull, refs: 1), NaiCostKind.anlas);
+      expect(withExtras(NaiModel.v5Full, opusFull, refs: 1), NaiCostKind.anlas);
+      expect(
+          withExtras(NaiModel.v45Full, opusFull, vibes: 5), NaiCostKind.anlas);
+      // Up to four vibes are included.
+      expect(
+          withExtras(NaiModel.v45Full, opusFull, vibes: 4), NaiCostKind.free);
+      expect(withExtras(NaiModel.v5Full, opusFull, vibes: 4),
+          NaiCostKind.allowance);
+      // Still unknown before the subscription is known.
+      expect(withExtras(NaiModel.v45Full, null, refs: 1), NaiCostKind.unknown);
+    });
+
     test('below Opus everything costs Anlas', () {
       expect(k(NaiModel.v45Full, scroll), NaiCostKind.anlas);
       expect(k(NaiModel.v5Full, scroll), NaiCostKind.anlas);

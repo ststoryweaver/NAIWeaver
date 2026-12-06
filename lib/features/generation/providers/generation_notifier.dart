@@ -500,14 +500,30 @@ class GenerationNotifier extends ChangeNotifier {
   }
 
   /// Pre-flight cost classification for the next txt2img render
-  /// (free / V5 allowance / costs Anlas / unknown).
-  NaiCostKind get costKind => estimateCostKind(
-        model: _state.model,
-        width: _state.width.toInt(),
-        height: _state.height.toInt(),
-        steps: _state.steps.toInt(),
-        subscription: _state.subscription,
-      );
+  /// (free / V5 allowance / costs Anlas / unknown). Counts only what
+  /// [generate] would send: Precise References the model takes, and vibes
+  /// only when the model takes them and no reference is sent.
+  NaiCostKind get costKind {
+    final caps = _state.model.caps;
+    final refs = caps.characterReference
+        ? (_directorRefNotifier?.references
+                .where((r) => r.enabled && r.isSendable(v5: caps.preciseReferenceV5))
+                .length ??
+            0)
+        : 0;
+    final vibes = caps.vibeTransfer && refs == 0
+        ? (_vibeTransferNotifier?.vibes.where((v) => v.enabled).length ?? 0)
+        : 0;
+    return estimateCostKind(
+      model: _state.model,
+      width: _state.width.toInt(),
+      height: _state.height.toInt(),
+      steps: _state.steps.toInt(),
+      subscription: _state.subscription,
+      preciseReferences: refs,
+      vibes: vibes,
+    );
+  }
 
   /// Styles the user may pick for the active model (see [stylesForModel]).
   List<PromptStyle> get stylesForCurrentModel =>
