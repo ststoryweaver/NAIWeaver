@@ -6512,6 +6512,30 @@ abstract class AppLocalizations {
   /// **'CHANGE'**
   String get img2imgChangeRes;
 
+  /// No description provided for @img2imgShowSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Show source — tap to toggle, hold to peek (desktop: hold Space)'**
+  String get img2imgShowSource;
+
+  /// No description provided for @img2imgCompareSlider.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare slider'**
+  String get img2imgCompareSlider;
+
+  /// No description provided for @img2imgExitCompareSlider.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit compare slider'**
+  String get img2imgExitCompareSlider;
+
+  /// No description provided for @img2imgResetZoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset zoom (or double-tap)'**
+  String get img2imgResetZoom;
+
   /// No description provided for @duplicateImageWarning.
   ///
   /// In en, this message translates to:

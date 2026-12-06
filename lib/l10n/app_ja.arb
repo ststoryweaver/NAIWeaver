@@ -1144,6 +1144,10 @@
   "img2imgOutputRes": "出力解像度",
   "img2imgResetRes": "ソースにリセット",
   "img2imgChangeRes": "変更",
+  "img2imgShowSource": "ソースを表示 — タップで切替、長押しで一時表示（デスクトップ: Spaceキー長押し）",
+  "img2imgCompareSlider": "比較スライダー",
+  "img2imgExitCompareSlider": "比較スライダーを閉じる",
+  "img2imgResetZoom": "ズームをリセット（ダブルタップでも可）",
 
   "duplicateImageWarning": "前回と同一の画像が生成されました — シードを変更するか、バイブ/リファレンスを確認してください",
   "duplicateImageRandomize": "ランダム化",
