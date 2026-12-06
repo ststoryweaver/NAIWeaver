@@ -3509,6 +3509,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get img2imgLeaveConfirm => 'Discard';
 
   @override
+  String get img2imgCharacters => 'CHARACTERS';
+
+  @override
+  String get img2imgCharactersShared =>
+      'Shared with the main page: changes here apply there too, and these characters are sent with every img2img and inpaint request.';
+
+  @override
   String get duplicateImageWarning =>
       'Image identical to last generation — try a different seed or check your vibes/references';
 

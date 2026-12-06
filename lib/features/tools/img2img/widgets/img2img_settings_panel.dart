@@ -6,6 +6,7 @@ import '../../../../core/theme/theme_extensions.dart';
 import '../../../../core/theme/vision_tokens.dart';
 import '../../../../core/widgets/custom_resolution_dialog.dart';
 import '../../../../core/widgets/vision_slider.dart';
+import '../../../generation/widgets/character_shelf.dart';
 import '../../../generation/widgets/settings_panel.dart';
 import '../models/img2img_session.dart';
 import '../providers/img2img_notifier.dart';
@@ -77,6 +78,19 @@ class _Img2ImgSettingsPanelState extends State<Img2ImgSettingsPanel> {
               style: TextStyle(fontSize: t.fontSize(12), color: t.textPrimary),
               decoration: _inputDecoration(l.img2imgNegativeHint, t),
             ),
+            const SizedBox(height: 12),
+
+            // Characters. These are the main page's characters (plus their
+            // interactions and AUTO positioning), and every img2img / inpaint
+            // request already sends them, so show them here rather than
+            // sending something the user cannot see.
+            Text(l.img2imgCharacters, style: _labelStyle(t)),
+            const SizedBox(height: 2),
+            Text(
+              l.img2imgCharactersShared,
+              style: TextStyle(color: t.textMinimal, fontSize: t.fontSize(8)),
+            ),
+            const CharacterShelf(),
             const SizedBox(height: 16),
 
             // Strength slider

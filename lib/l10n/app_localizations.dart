@@ -6524,6 +6524,18 @@ abstract class AppLocalizations {
   /// **'Discard'**
   String get img2imgLeaveConfirm;
 
+  /// No description provided for @img2imgCharacters.
+  ///
+  /// In en, this message translates to:
+  /// **'CHARACTERS'**
+  String get img2imgCharacters;
+
+  /// No description provided for @img2imgCharactersShared.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared with the main page: changes here apply there too, and these characters are sent with every img2img and inpaint request.'**
+  String get img2imgCharactersShared;
+
   /// No description provided for @duplicateImageWarning.
   ///
   /// In en, this message translates to:

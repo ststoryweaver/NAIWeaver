@@ -3434,6 +3434,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get img2imgLeaveConfirm => '丢弃';
 
   @override
+  String get img2imgCharacters => '角色';
+
+  @override
+  String get img2imgCharactersShared =>
+      '与主页面共享：此处的修改也会应用到主页面，这些角色会随每次图生图和局部重绘请求一起发送。';
+
+  @override
   String get duplicateImageWarning => '生成的图像与上次完全相同——请尝试更换种子或检查氛围迁移/参考图';
 
   @override
