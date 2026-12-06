@@ -26,6 +26,71 @@ final RegExp _safeId = RegExp(r'^[a-z0-9_-]{1,64}$');
 String _validIdOrNew(Object? raw) =>
     raw is String && _safeId.hasMatch(raw) ? raw : newLibraryEntryId();
 
+/// Cleans user-entered tags: trimmed, inner whitespace collapsed, empties
+/// dropped, and duplicates (ignoring case) removed keeping the first spelling.
+List<String> normalizeTags(Iterable<String> tags) {
+  final seen = <String>{};
+  final out = <String>[];
+  for (final raw in tags) {
+    final tag = raw.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (tag.isEmpty || !seen.add(tag.toLowerCase())) continue;
+    out.add(tag);
+  }
+  return out;
+}
+
+List<String> _tagsFromJson(Object? raw) =>
+    raw is List ? normalizeTags(raw.whereType<String>()) : const [];
+
+/// Whether an entry called [name] with [tags] passes the saved-library
+/// search: every whitespace-separated term of [query] must appear
+/// (case-insensitive substring, like the gallery prompt search) in the name
+/// or in one of the tags, and the entry must carry every tag in
+/// [requiredTags] (compared ignoring case).
+bool libraryEntryMatches({
+  required String name,
+  required List<String> tags,
+  String query = '',
+  Set<String> requiredTags = const {},
+}) {
+  final lowerTags = [for (final t in tags) t.toLowerCase()];
+  for (final req in requiredTags) {
+    if (!lowerTags.contains(req.toLowerCase())) return false;
+  }
+  final lowerName = name.toLowerCase();
+  for (final term in query.toLowerCase().split(RegExp(r'\s+'))) {
+    if (term.isEmpty) continue;
+    if (lowerName.contains(term)) continue;
+    if (lowerTags.any((t) => t.contains(term))) continue;
+    return false;
+  }
+  return true;
+}
+
+/// Every tag used by [tagLists], one spelling per tag ignoring case, with
+/// how many entries carry it; most used first, then alphabetical.
+List<MapEntry<String, int>> tagsInUse(Iterable<List<String>> tagLists) {
+  final counts = <String, int>{};
+  final spelling = <String, String>{};
+  for (final tags in tagLists) {
+    for (final tag in tags) {
+      final key = tag.toLowerCase();
+      spelling.putIfAbsent(key, () => tag);
+      counts[key] = (counts[key] ?? 0) + 1;
+    }
+  }
+  final out = [
+    for (final e in counts.entries) MapEntry(spelling[e.key]!, e.value)
+  ];
+  out.sort((a, b) {
+    final byCount = b.value.compareTo(a.value);
+    return byCount != 0
+        ? byCount
+        : a.key.toLowerCase().compareTo(b.key.toLowerCase());
+  });
+  return out;
+}
+
 class SavedDirectorRef {
   /// Stable identity within the library. Older libraries and packs had none;
   /// one is assigned when they are read.
@@ -34,25 +99,36 @@ class SavedDirectorRef {
   final DirectorReference reference;
   final DateTime savedAt;
 
+  /// User labels for search/filter (e.g. "anime", a show's title).
+  final List<String> tags;
+
   SavedDirectorRef({
     String? id,
     required this.name,
     required this.reference,
     required this.savedAt,
-  }) : id = id ?? newLibraryEntryId();
+    List<String> tags = const [],
+  })  : id = id ?? newLibraryEntryId(),
+        tags = List.unmodifiable(normalizeTags(tags));
 
-  SavedDirectorRef copyWith({String? id, String? name}) => SavedDirectorRef(
+  SavedDirectorRef copyWith({String? id, String? name, List<String>? tags}) =>
+      SavedDirectorRef(
         id: id ?? this.id,
         name: name ?? this.name,
         reference: reference,
         savedAt: savedAt,
+        tags: tags ?? this.tags,
       );
+
+  bool matches(String query, Set<String> requiredTags) => libraryEntryMatches(
+      name: name, tags: tags, query: query, requiredTags: requiredTags);
 
   Map<String, dynamic> toJson({bool includeImage = true}) => {
         'id': id,
         'name': name,
         'reference': reference.toJson(includeImage: includeImage),
         'savedAt': savedAt.toIso8601String(),
+        'tags': tags,
       };
 
   factory SavedDirectorRef.fromJson(Map<String, dynamic> json,
@@ -64,6 +140,7 @@ class SavedDirectorRef {
             json['reference'] as Map<String, dynamic>,
             imageBytes: imageBytes),
         savedAt: DateTime.parse(json['savedAt'] as String),
+        tags: _tagsFromJson(json['tags']),
       );
 }
 
@@ -74,25 +151,36 @@ class SavedVibeTransfer {
   final VibeTransfer vibe;
   final DateTime savedAt;
 
+  /// User labels for search/filter; see [SavedDirectorRef.tags].
+  final List<String> tags;
+
   SavedVibeTransfer({
     String? id,
     required this.name,
     required this.vibe,
     required this.savedAt,
-  }) : id = id ?? newLibraryEntryId();
+    List<String> tags = const [],
+  })  : id = id ?? newLibraryEntryId(),
+        tags = List.unmodifiable(normalizeTags(tags));
 
-  SavedVibeTransfer copyWith({String? id, String? name}) => SavedVibeTransfer(
+  SavedVibeTransfer copyWith({String? id, String? name, List<String>? tags}) =>
+      SavedVibeTransfer(
         id: id ?? this.id,
         name: name ?? this.name,
         vibe: vibe,
         savedAt: savedAt,
+        tags: tags ?? this.tags,
       );
+
+  bool matches(String query, Set<String> requiredTags) => libraryEntryMatches(
+      name: name, tags: tags, query: query, requiredTags: requiredTags);
 
   Map<String, dynamic> toJson({bool includeImage = true}) => {
         'id': id,
         'name': name,
         'vibe': vibe.toJson(includeImage: includeImage),
         'savedAt': savedAt.toIso8601String(),
+        'tags': tags,
       };
 
   factory SavedVibeTransfer.fromJson(Map<String, dynamic> json,
@@ -103,6 +191,7 @@ class SavedVibeTransfer {
         vibe: VibeTransfer.fromJson(json['vibe'] as Map<String, dynamic>,
             imageBytes: imageBytes),
         savedAt: DateTime.parse(json['savedAt'] as String),
+        tags: _tagsFromJson(json['tags']),
       );
 }
 

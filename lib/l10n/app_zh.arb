@@ -467,6 +467,12 @@
   "refLibraryUnreadableNoBackup": "无法读取已保存的参考库，本次会话中的更改不会被保存。",
   "refLibrarySaveFailed": "无法保存参考库：{error}",
   "refExportImage": "导出原图",
+  "refSearchHint": "按名称或标签搜索",
+  "refClearFilters": "清除搜索和标签筛选",
+  "refNoMatches": "没有符合搜索条件的项目",
+  "refEditSaved": "编辑名称和标签",
+  "refTagsLabel": "标签",
+  "refAddTagHint": "添加标签（用逗号或回车分隔）",
 
   "packTitle": "NAIWeaver 资源包",
   "packDesc": "将预设、风格、随机提示词导出/导入为 .vpack 文件。",

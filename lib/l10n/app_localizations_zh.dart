@@ -1336,6 +1336,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get refExportImage => '导出原图';
 
   @override
+  String get refSearchHint => '按名称或标签搜索';
+
+  @override
+  String get refClearFilters => '清除搜索和标签筛选';
+
+  @override
+  String get refNoMatches => '没有符合搜索条件的项目';
+
+  @override
+  String get refEditSaved => '编辑名称和标签';
+
+  @override
+  String get refTagsLabel => '标签';
+
+  @override
+  String get refAddTagHint => '添加标签（用逗号或回车分隔）';
+
+  @override
   String get packTitle => 'NAIWeaver 资源包';
 
   @override

@@ -1373,6 +1373,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get refExportImage => 'Export original image';
 
   @override
+  String get refSearchHint => 'Search name or tag';
+
+  @override
+  String get refClearFilters => 'Clear search and tag filters';
+
+  @override
+  String get refNoMatches => 'Nothing matches this search';
+
+  @override
+  String get refEditSaved => 'EDIT NAME & TAGS';
+
+  @override
+  String get refTagsLabel => 'TAGS';
+
+  @override
+  String get refAddTagHint => 'Add tags, separated by commas or Enter';
+
+  @override
   String get packTitle => 'NAIWEAVER PACKS';
 
   @override
