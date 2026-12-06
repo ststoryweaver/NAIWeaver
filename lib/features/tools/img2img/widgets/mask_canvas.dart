@@ -37,6 +37,7 @@ class _MaskCanvasState extends State<MaskCanvas> {
   ui.Image? _committedMaskCache;
   String? _committedCacheKey;
   int _committedCachedStrokeCount = 0;
+  MaskStroke? _committedCachedLastStroke;
 
   // Active-stroke incremental raster cache
   ui.Image? _activeStrokeCache;
@@ -82,6 +83,13 @@ class _MaskCanvasState extends State<MaskCanvas> {
         ':$maskPattern:$brushRound:$imageRect:$sourceWidth:$sourceHeight';
   }
 
+  bool _cachedPrefixMatches(List<MaskStroke> strokes) {
+    final n = _committedCachedStrokeCount;
+    return n > 0 &&
+        n <= strokes.length &&
+        identical(strokes[n - 1], _committedCachedLastStroke);
+  }
+
   void _rasterizeCommittedStrokes({
     required List<MaskStroke> strokes,
     required Rect imageRect,
@@ -108,9 +116,11 @@ class _MaskCanvasState extends State<MaskCanvas> {
 
     // Check if we can do an incremental update (only new strokes appended,
     // same visual settings). If so, draw the old cache + only the new strokes.
+    // The cached prefix must be the same strokes: undoing a Clear mask can
+    // swap in a longer, unrelated list before the cache catches up.
     final canIncrement = _committedMaskCache != null &&
-        _committedCachedStrokeCount > 0 &&
-        _committedCachedStrokeCount < strokes.length;
+        _committedCachedStrokeCount < strokes.length &&
+        _cachedPrefixMatches(strokes);
 
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder, Offset.zero & Size(width.toDouble(), height.toDouble()));
@@ -129,6 +139,7 @@ class _MaskCanvasState extends State<MaskCanvas> {
     }
 
     final strokeCount = strokes.length;
+    final lastStroke = strokes.last;
     final picture = recorder.endRecording();
     picture.toImage(width, height).then((image) {
       picture.dispose();
@@ -141,6 +152,7 @@ class _MaskCanvasState extends State<MaskCanvas> {
         _committedMaskCache = image;
         _committedCacheKey = cacheKey;
         _committedCachedStrokeCount = strokeCount;
+        _committedCachedLastStroke = lastStroke;
       });
     });
   }
@@ -476,7 +488,12 @@ class _MaskCanvasState extends State<MaskCanvas> {
                               activeStroke: notifier.activeStroke,
                               committedCache: _committedMaskCache,
                               committedCacheValid: committedCacheKey == _committedCacheKey,
-                              committedCachedStrokeCount: _committedCachedStrokeCount,
+                              // A stale cache is only reusable while it is a
+                              // prefix of the current strokes (not after an
+                              // undo shrank or swapped the list).
+                              committedCachedStrokeCount: _cachedPrefixMatches(session.maskStrokes)
+                                  ? _committedCachedStrokeCount
+                                  : 0,
                               activeStrokeCache: _activeStrokeCache,
                               activeStrokeCacheValid: active != null && identityHashCode(active) == _activeCachedStrokeId && _activeCachedPointCount > 0,
                               imageRect: _imageRect,
