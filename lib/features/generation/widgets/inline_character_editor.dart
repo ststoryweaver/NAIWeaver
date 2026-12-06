@@ -14,6 +14,7 @@ import '../../../core/widgets/tag_suggestion_overlay.dart';
 import '../../../core/widgets/touch_scroll_wrap.dart';
 import '../../../core/utils/tag_suggestion_helper.dart';
 import '../../../core/services/tag_service.dart';
+import '../../../core/services/wildcard_service.dart';
 import '../../../core/services/preferences_service.dart';
 import '../models/nai_character.dart';
 import '../models/character_preset.dart';
@@ -341,6 +342,9 @@ class _CharacterCardState extends State<_CharacterCard> {
   List<DanbooruTag> _ucSuggestions = [];
 
   Timer? _debounce;
+  Timer? _promptSuggestDebounce;
+  Timer? _ucSuggestDebounce;
+  static const _suggestDelay = Duration(milliseconds: 150);
   bool _syncing = false;
   bool _isCollapsed = false;
   bool _showTitle = false;
@@ -350,6 +354,7 @@ class _CharacterCardState extends State<_CharacterCard> {
   int _promptLines = kCharPromptDefaultLines;
 
   TagService? _tagService;
+  WildcardService? _wildcardService;
   CharacterLibraryNotifier? _characterLibrary;
 
   @override
@@ -375,7 +380,9 @@ class _CharacterCardState extends State<_CharacterCard> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _tagService ??= context.read<GenerationNotifier>().tagService;
+    final generation = context.read<GenerationNotifier>();
+    _tagService ??= generation.tagService;
+    _wildcardService ??= generation.wildcardService;
     _characterLibrary ??= context.read<CharacterLibraryNotifier>();
   }
 
@@ -449,40 +456,42 @@ class _CharacterCardState extends State<_CharacterCard> {
   }
 
   void _updatePromptSuggestions() {
-    if (!mounted || _tagService == null) return;
-    final text = _promptController.text;
-    if (text.isEmpty) {
-      if (_promptSuggestions.isNotEmpty) setState(() => _promptSuggestions = []);
-      return;
-    }
-    final parts = text.split(',');
-    final lastPart = parts.last.trim();
-    final minLength = TagService.containsNonAscii(lastPart) ? 1 : 2;
-    if (lastPart.length < minLength) {
-      if (_promptSuggestions.isNotEmpty) setState(() => _promptSuggestions = []);
-      return;
-    }
-    final charMatches = _characterLibrary?.suggestionTags(lastPart) ?? const [];
-    final suggestions = [...charMatches, ..._tagService!.getSuggestions(lastPart)];
-    setState(() => _promptSuggestions = suggestions);
+    _promptSuggestDebounce?.cancel();
+    _promptSuggestDebounce = Timer(_suggestDelay, () {
+      if (!mounted) return;
+      final suggestions = _suggestionsFor(_promptController, withCharacters: true);
+      setState(() => _promptSuggestions = suggestions);
+    });
   }
 
   void _updateUcSuggestions() {
-    if (!mounted || _tagService == null) return;
-    final text = _ucController.text;
-    if (text.isEmpty) {
-      if (_ucSuggestions.isNotEmpty) setState(() => _ucSuggestions = []);
-      return;
-    }
-    final parts = text.split(',');
-    final lastPart = parts.last.trim();
-    final minLength = TagService.containsNonAscii(lastPart) ? 1 : 2;
-    if (lastPart.length < minLength) {
-      if (_ucSuggestions.isNotEmpty) setState(() => _ucSuggestions = []);
-      return;
-    }
-    final suggestions = _tagService!.getSuggestions(lastPart);
-    setState(() => _ucSuggestions = suggestions);
+    _ucSuggestDebounce?.cancel();
+    _ucSuggestDebounce = Timer(_suggestDelay, () {
+      if (!mounted) return;
+      final suggestions = _suggestionsFor(_ucController, withCharacters: false);
+      setState(() => _ucSuggestions = suggestions);
+    });
+  }
+
+  /// Suggestions for the tag under [controller]'s cursor — the same lookup as
+  /// the main prompt (favourites `/f…`, wildcards `__…`, saved characters).
+  List<DanbooruTag> _suggestionsFor(
+    TextEditingController controller, {
+    required bool withCharacters,
+  }) {
+    final tagService = _tagService;
+    if (tagService == null) return const [];
+    final characterLibrary = _characterLibrary;
+    return TagSuggestionHelper.getSuggestions(
+      text: controller.text,
+      selection: controller.selection,
+      tagService: tagService,
+      supportFavorites: true,
+      wildcardService: _wildcardService,
+      characterSuggestionsFor: withCharacters && characterLibrary != null
+          ? (q) => characterLibrary.suggestionTags(q)
+          : null,
+    ).suggestions;
   }
 
   void _onTagSelected(
@@ -490,27 +499,21 @@ class _CharacterCardState extends State<_CharacterCard> {
     DanbooruTag tag, {
     TextEditingController? negativeTarget,
   }) {
-    final insertText = tag.typeName == 'saved_character'
-        ? ((tag.expansion != null && tag.expansion!.trim().isNotEmpty)
-            ? tag.expansion!.trim()
-            : tag.tag)
-        : (tag.matchedAlias ?? tag.tag);
-    final currentText = controller.text;
-    final parts = currentText.split(',');
-    parts.removeLast();
-    final newText = parts.isEmpty
-        ? '$insertText, '
-        : '${parts.join(',')}, $insertText, ';
-    controller.text = newText;
-    controller.selection = TextSelection.fromPosition(
-      TextPosition(offset: newText.length),
-    );
+    TagSuggestionHelper.applyTag(controller, tag);
+    _promptSuggestDebounce?.cancel();
+    _ucSuggestDebounce?.cancel();
+    setState(() {
+      _promptSuggestions = [];
+      _ucSuggestions = [];
+    });
     // A saved character inserted into this character's PROMPT routes its
     // negative tags to this character's own UC field, not the global negative.
     if (tag.typeName == 'saved_character' &&
         negativeTarget != null &&
         (tag.negativeExpansion ?? '').trim().isNotEmpty) {
       TagSuggestionHelper.appendNegatives(negativeTarget, tag.negativeExpansion);
+      // appendNegatives moved the UC cursor; don't pop suggestions there.
+      _ucSuggestDebounce?.cancel();
       // Reveal the UC field so the injected negatives are visible.
       if (!_showUc) {
         setState(() => _showUc = true);
@@ -587,6 +590,8 @@ class _CharacterCardState extends State<_CharacterCard> {
   @override
   void dispose() {
     _debounce?.cancel();
+    _promptSuggestDebounce?.cancel();
+    _ucSuggestDebounce?.cancel();
     _nameController.removeListener(_onTextChanged);
     _promptController.removeListener(_onPromptChanged);
     _ucController.removeListener(_onUcChanged);
