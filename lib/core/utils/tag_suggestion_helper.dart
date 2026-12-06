@@ -198,11 +198,7 @@ class TagSuggestionHelper {
           (tag.expansion != null && tag.expansion!.trim().isNotEmpty)
           ? tag.expansion!.trim()
           : tag.tag;
-      final newBeforeCursor = "$prefix$spacer$expansion, ";
-      controller.value = TextEditingValue(
-        text: newBeforeCursor + afterCursor,
-        selection: TextSelection.collapsed(offset: newBeforeCursor.length),
-      );
+      _commitTag(controller, "$prefix$spacer$expansion", afterCursor);
       return;
     }
 
@@ -230,11 +226,42 @@ class TagSuggestionHelper {
     }
 
     final insertText = tag.matchedAlias ?? tag.tag;
-    final newBeforeCursor =
-        "$prefix$spacer$strengthPrefix$categoryPrefix$insertText, ";
+    _commitTag(
+      controller,
+      "$prefix$spacer$strengthPrefix$categoryPrefix$insertText",
+      afterCursor,
+    );
+  }
+
+  static final _leadingDelimiter = RegExp(r'^[ \t]*[,|][ \t]?');
+
+  /// Writes [beforeCursor] (everything up to and including the inserted tag)
+  /// followed by [afterCursor], and parks the cursor after the separator that
+  /// follows the tag — the same spot as when completing the last tag.
+  ///
+  /// When the tag was completed mid-text and a delimiter already follows the
+  /// cursor (`1girl, smi|, red hair`), that existing separator is reused
+  /// rather than adding `, ` in front of it, which would otherwise leave an
+  /// empty `, ,` section behind.
+  static void _commitTag(
+    TextEditingController controller,
+    String beforeCursor,
+    String afterCursor,
+  ) {
+    final existing = _leadingDelimiter.firstMatch(afterCursor);
+    if (existing != null) {
+      final separator = afterCursor.substring(0, existing.end).trimLeft();
+      final head = beforeCursor + separator;
+      controller.value = TextEditingValue(
+        text: head + afterCursor.substring(existing.end),
+        selection: TextSelection.collapsed(offset: head.length),
+      );
+      return;
+    }
+    final head = "$beforeCursor, ";
     controller.value = TextEditingValue(
-      text: newBeforeCursor + afterCursor,
-      selection: TextSelection.collapsed(offset: newBeforeCursor.length),
+      text: head + afterCursor,
+      selection: TextSelection.collapsed(offset: head.length),
     );
   }
 
