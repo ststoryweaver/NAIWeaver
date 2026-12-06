@@ -88,17 +88,20 @@ class _Img2ImgSettingsPanelState extends State<Img2ImgSettingsPanel> {
               onChanged: notifier.setStrength,
               t: t,
             ),
-            const SizedBox(height: 8),
-
-            // Noise slider
-            _buildSlider(
-              label: l.img2imgNoise,
-              value: settings.noise,
-              min: 0.0,
-              max: 1.0,
-              onChanged: notifier.setNoise,
-              t: t,
-            ),
+            // Noise slider. Only img2img takes `noise`; an inpaint (infill)
+            // request never sends it, and NovelAI's own inpaint UI has no
+            // noise control, so the slider would be dead while masking.
+            if (!session.hasMask) ...[
+              const SizedBox(height: 8),
+              _buildSlider(
+                label: l.img2imgNoise,
+                value: settings.noise,
+                min: 0.0,
+                max: 1.0,
+                onChanged: notifier.setNoise,
+                t: t,
+              ),
+            ],
             // Mask blur slider (only when mask is active)
             if (session.hasMask) ...[
               const SizedBox(height: 8),
