@@ -431,6 +431,12 @@
   "refLibraryUnreadableNoBackup": "保存済みライブラリを読み込めなかったため、このセッションでの変更は保存されません。",
   "refLibrarySaveFailed": "リファレンスライブラリを保存できませんでした: {error}",
   "refExportImage": "元画像を書き出す",
+  "refSearchHint": "名前・タグで検索",
+  "refClearFilters": "検索とタグの絞り込みをクリア",
+  "refNoMatches": "検索に一致する項目がありません",
+  "refEditSaved": "名前とタグを編集",
+  "refTagsLabel": "タグ",
+  "refAddTagHint": "タグを追加（カンマまたはEnterで区切る）",
 
   "packTitle": "NAIWEAVERパック",
   "packDesc": "プリセット、スタイル、ワイルドカードを.vpackファイルとしてエクスポート/インポートします。",

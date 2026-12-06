@@ -469,6 +469,12 @@
   "refLibrarySaveFailed": "Could not save the reference library: {error}",
   "@refLibrarySaveFailed": { "placeholders": {"error": {"type": "String"}} },
   "refExportImage": "Export original image",
+  "refSearchHint": "Search name or tag",
+  "refClearFilters": "Clear search and tag filters",
+  "refNoMatches": "Nothing matches this search",
+  "refEditSaved": "EDIT NAME & TAGS",
+  "refTagsLabel": "TAGS",
+  "refAddTagHint": "Add tags, separated by commas or Enter",
 
   "packTitle": "NAIWEAVER PACKS",
   "packDesc": "Export and import presets, styles, and wildcards as .vpack files.",

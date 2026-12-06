@@ -2590,6 +2590,42 @@ abstract class AppLocalizations {
   /// **'Export original image'**
   String get refExportImage;
 
+  /// No description provided for @refSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search name or tag'**
+  String get refSearchHint;
+
+  /// No description provided for @refClearFilters.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear search and tag filters'**
+  String get refClearFilters;
+
+  /// No description provided for @refNoMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing matches this search'**
+  String get refNoMatches;
+
+  /// No description provided for @refEditSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'EDIT NAME & TAGS'**
+  String get refEditSaved;
+
+  /// No description provided for @refTagsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'TAGS'**
+  String get refTagsLabel;
+
+  /// No description provided for @refAddTagHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add tags, separated by commas or Enter'**
+  String get refAddTagHint;
+
   /// No description provided for @packTitle.
   ///
   /// In en, this message translates to:

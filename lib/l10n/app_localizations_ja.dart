@@ -1342,6 +1342,24 @@ class AppLocalizationsJa extends AppLocalizations {
   String get refExportImage => '元画像を書き出す';
 
   @override
+  String get refSearchHint => '名前・タグで検索';
+
+  @override
+  String get refClearFilters => '検索とタグの絞り込みをクリア';
+
+  @override
+  String get refNoMatches => '検索に一致する項目がありません';
+
+  @override
+  String get refEditSaved => '名前とタグを編集';
+
+  @override
+  String get refTagsLabel => 'タグ';
+
+  @override
+  String get refAddTagHint => 'タグを追加（カンマまたはEnterで区切る）';
+
+  @override
   String get packTitle => 'NAIWEAVERパック';
 
   @override
