@@ -168,66 +168,56 @@ class _Img2ImgEditorState extends State<Img2ImgEditor> {
         }
         return KeyEventResult.ignored;
       },
-      child: Stack(
-      children: [
-        Column(
-          children: [
-            _buildHeader(context, img2imgNotifier, genNotifier, isLoading),
-            Expanded(
-              child: mobile
-                  ? canvasArea
-                  : Row(
-                      children: [
-                        Expanded(flex: 3, child: canvasArea),
-                        SizedBox(
-                          width: 280,
-                          child: Img2ImgSettingsPanel(
-                            promptController: _promptController,
-                            negativePromptController: _negativePromptController,
-                          ),
-                        ),
-                      ],
-                    ),
-            ),
-          ],
-        ),
-        // Mobile FAB for settings
-        if (mobile)
-          Positioned(
-            right: 16,
-            bottom: 16,
-            child: FloatingActionButton(
-              mini: true,
-              tooltip: context.l.img2imgSettings,
-              backgroundColor: t.accentEdit,
-              onPressed: () {
-                showModalBottomSheet(
-                  context: context,
-                  isScrollControlled: true,
-                  backgroundColor: t.surfaceHigh,
-                  builder: (_) => DraggableScrollableSheet(
-                    initialChildSize: 0.6,
-                    maxChildSize: 0.9,
-                    minChildSize: 0.3,
-                    expand: false,
-                    builder: (_, scrollController) => SingleChildScrollView(
-                      controller: scrollController,
-                      child: Padding(
-                        padding: const EdgeInsets.only(bottom: 24),
+      child: Column(
+        children: [
+          _buildHeader(context, img2imgNotifier, genNotifier, isLoading),
+          Expanded(
+            child: mobile
+                ? canvasArea
+                : Row(
+                    children: [
+                      Expanded(flex: 3, child: canvasArea),
+                      SizedBox(
+                        width: 280,
                         child: Img2ImgSettingsPanel(
                           promptController: _promptController,
                           negativePromptController: _negativePromptController,
                         ),
                       ),
-                    ),
+                    ],
                   ),
-                );
-              },
-              child: const Icon(Icons.tune, size: 20),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Mobile only: the settings panel lives in a bottom sheet. It is opened
+  /// from the header rather than a floating button, because a button pinned
+  /// over the canvas covered the mask toolbar's Load mask button and was hit
+  /// by accident while inpainting.
+  void _openSettingsSheet(BuildContext context) {
+    final t = context.tRead;
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: t.surfaceHigh,
+      builder: (_) => DraggableScrollableSheet(
+        initialChildSize: 0.6,
+        maxChildSize: 0.9,
+        minChildSize: 0.3,
+        expand: false,
+        builder: (_, scrollController) => SingleChildScrollView(
+          controller: scrollController,
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 24),
+            child: Img2ImgSettingsPanel(
+              promptController: _promptController,
+              negativePromptController: _negativePromptController,
             ),
           ),
-      ],
-    ),
+        ),
+      ),
     );
   }
 
@@ -419,6 +409,21 @@ class _Img2ImgEditorState extends State<Img2ImgEditor> {
                 style: IconButton.styleFrom(
                   foregroundColor: t.textTertiary,
                 ),
+              ),
+            ),
+            const SizedBox(width: 4),
+          ],
+
+          // Settings sheet (mobile only; desktop shows the side panel)
+          if (isMobile(context)) ...[
+            SizedBox(
+              height: 36,
+              child: IconButton(
+                key: const ValueKey('img2img-settings-button'),
+                onPressed: () => _openSettingsSheet(context),
+                icon: const Icon(Icons.tune, size: 16),
+                tooltip: l.img2imgSettings,
+                style: IconButton.styleFrom(foregroundColor: t.accentEdit),
               ),
             ),
             const SizedBox(width: 4),
