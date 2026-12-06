@@ -43,7 +43,7 @@ Uint8List injectMetadata(Map<String, dynamic> data) {
   final existing = image.textData ?? const <String, String>{};
   final hasNaiComment = existing.containsKey('Comment');
   final appRecord = jsonEncode(comment);
-  image.textData = {
+  return _encodePngWithText(image, {
     ...existing,
     'Title': 'NovelAI generated image',
     'Description': comment['prompt']?.toString() ?? '',
@@ -51,10 +51,65 @@ Uint8List injectMetadata(Map<String, dynamic> data) {
     if (!existing.containsKey('Source'))
       'Source': 'NovelAI Diffusion V4.5 4BDE2A90',
     if (hasNaiComment) 'NAIWeaver': appRecord else 'Comment': appRecord,
-  };
-
-  return Uint8List.fromList(img.PngEncoder().encode(image));
+  });
 }
+
+/// Encodes [image] as PNG carrying [text] as text chunks.
+///
+/// package:image writes every `textData` entry as a Latin-1 `tEXt` chunk and
+/// throws on anything else — so one em dash, curly quote, CJK character or
+/// emoji in a prompt used to abort the whole save (silently, for auto-save).
+/// Latin-1 values stay `tEXt` (byte-identical to before). JSON values (the
+/// `Comment` / `NAIWeaver` records) get their non-ASCII escaped as `\uXXXX`,
+/// which every JSON reader — NovelAI's included — decodes to the same text.
+/// Anything else (e.g. a CJK `Description`) is written as a UTF-8 `iTXt`.
+Uint8List _encodePngWithText(img.Image image, Map<String, String> text) {
+  final latin = <String, String>{};
+  final utf8Chunks = <String, String>{};
+  text.forEach((key, value) {
+    if (_isLatin1(value)) {
+      latin[key] = value;
+    } else if (_isJson(value)) {
+      latin[key] = asciiEscapeJson(value);
+    } else {
+      utf8Chunks[key] = value;
+    }
+  });
+  image.textData = latin;
+  var out = Uint8List.fromList(img.PngEncoder().encode(image));
+  utf8Chunks.forEach((key, value) {
+    out = _insertPngITxtChunk(out, key, value);
+  });
+  return out;
+}
+
+bool _isLatin1(String s) {
+  for (var i = 0; i < s.length; i++) {
+    if (s.codeUnitAt(i) > 0xFF) return false;
+  }
+  return true;
+}
+
+bool _isJson(String s) {
+  final t = s.trimLeft();
+  if (!t.startsWith('{') && !t.startsWith('[')) return false;
+  try {
+    jsonDecode(s);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+final RegExp _nonAscii = RegExp(r'[^\x00-\x7F]');
+
+/// Escapes every non-ASCII UTF-16 code unit of a JSON document as `\uXXXX`.
+/// Valid JSON only has non-ASCII inside strings, where the escape is
+/// equivalent, so the result decodes to exactly the same value.
+String asciiEscapeJson(String json) => json.replaceAllMapped(
+      _nonAscii,
+      (m) => '\\u${m[0]!.codeUnitAt(0).toRadixString(16).padLeft(4, '0')}',
+    );
 
 /// Helper to extract metadata from image bytes.
 /// Supports PNG (tEXt/iTXt chunks) and WebP/JPEG (EXIF UserComment).
@@ -261,11 +316,12 @@ Uint8List? convertToPngPreservingMetadata(Map<String, dynamic> data) {
   final image = img.decodeImage(bytes);
   if (image == null) return null;
 
-  // See [injectMetadata]: chunks are written from the image, not the encoder.
-  if (textData != null && textData.isNotEmpty) {
-    image.textData = {...?image.textData, ...textData};
-  }
-  return Uint8List.fromList(img.PngEncoder().encode(image));
+  // See [injectMetadata]: chunks are written from the image, not the encoder,
+  // and non-Latin-1 values (from iTXt sources) need [_encodePngWithText].
+  return _encodePngWithText(image, {
+    ...?image.textData,
+    if (textData != null) ...textData,
+  });
 }
 
 /// Extracts the original creation date from image metadata (EXIF for JPEG/WEBP).
@@ -336,8 +392,10 @@ Uint8List injectOriginalDate(Map<String, dynamic> data) {
 }
 
 /// Inserts a tEXt chunk into PNG bytes before the first IDAT chunk.
+/// Values outside Latin-1 go in a UTF-8 iTXt chunk instead.
 Uint8List _insertPngTextChunk(Uint8List bytes, String key, String value) {
   if (!isPng(bytes)) return bytes;
+  if (!_isLatin1(value)) return _insertPngITxtChunk(bytes, key, value);
 
   // Build tEXt chunk data: keyword \0 text
   final keyBytes = latin1.encode(key);
@@ -346,9 +404,27 @@ Uint8List _insertPngTextChunk(Uint8List bytes, String key, String value) {
   chunkData.setRange(0, keyBytes.length, keyBytes);
   chunkData[keyBytes.length] = 0;
   chunkData.setRange(keyBytes.length + 1, chunkData.length, valueBytes);
+  return _insertPngChunk(bytes, const [0x74, 0x45, 0x58, 0x74], chunkData);
+}
 
+/// Inserts an uncompressed UTF-8 iTXt chunk before the first IDAT chunk:
+/// keyword \0 flag(0) method(0) language \0 translated \0 text.
+Uint8List _insertPngITxtChunk(Uint8List bytes, String key, String value) {
+  if (!isPng(bytes)) return bytes;
+  final keyBytes = latin1.encode(key);
+  final valueBytes = utf8.encode(value);
+  final chunkData = Uint8List(keyBytes.length + 5 + valueBytes.length);
+  chunkData.setRange(0, keyBytes.length, keyBytes);
+  // Bytes after the keyword are already zero: \0, flag 0, method 0,
+  // empty language tag \0, empty translated keyword \0.
+  chunkData.setRange(keyBytes.length + 5, chunkData.length, valueBytes);
+  return _insertPngChunk(bytes, const [0x69, 0x54, 0x58, 0x74], chunkData);
+}
+
+/// Inserts a chunk of [chunkType] / [chunkData] before the first IDAT chunk.
+Uint8List _insertPngChunk(
+    Uint8List bytes, List<int> chunkType, Uint8List chunkData) {
   // Compute CRC over type + data
-  const chunkType = [0x74, 0x45, 0x58, 0x74]; // 'tEXt'
   final crc = _pngCrc32([...chunkType, ...chunkData]);
 
   // Build full chunk: length(4) + type(4) + data + crc(4)
@@ -358,8 +434,7 @@ Uint8List _insertPngTextChunk(Uint8List bytes, String key, String value) {
   fullChunk[1] = (len >> 16) & 0xFF;
   fullChunk[2] = (len >> 8) & 0xFF;
   fullChunk[3] = len & 0xFF;
-  fullChunk[4] = 0x74; fullChunk[5] = 0x45;
-  fullChunk[6] = 0x58; fullChunk[7] = 0x74;
+  fullChunk.setRange(4, 8, chunkType);
   fullChunk.setRange(8, 8 + len, chunkData);
   fullChunk[8 + len] = (crc >> 24) & 0xFF;
   fullChunk[8 + len + 1] = (crc >> 16) & 0xFF;
