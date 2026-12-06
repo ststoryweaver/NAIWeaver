@@ -1226,6 +1226,10 @@
   "img2imgLeaveConfirm": "Discard",
   "img2imgCharacters": "CHARACTERS",
   "img2imgCharactersShared": "Shared with the main page: changes here apply there too, and these characters are sent with every img2img and inpaint request.",
+  "img2imgShowSource": "Show source — tap to toggle, hold to peek (desktop: hold Space)",
+  "img2imgCompareSlider": "Compare slider",
+  "img2imgExitCompareSlider": "Exit compare slider",
+  "img2imgResetZoom": "Reset zoom (or double-tap)",
 
   "duplicateImageWarning": "Image identical to last generation — try a different seed or check your vibes/references",
   "duplicateImageRandomize": "Randomize",

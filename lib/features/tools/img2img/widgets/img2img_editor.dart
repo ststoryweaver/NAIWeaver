@@ -11,12 +11,14 @@ import '../../canvas/providers/canvas_notifier.dart';
 import '../../canvas/services/canvas_gallery_service.dart';
 import '../../canvas/widgets/canvas_editor.dart';
 import '../providers/img2img_notifier.dart';
+import '../models/img2img_session.dart';
 import '../services/img2img_request_builder.dart';
 import '../../../../core/ml/ml_notifier.dart';
 import '../../ml/widgets/segmentation_overlay.dart';
 import 'mask_canvas.dart';
 import 'mask_toolbar.dart';
 import 'img2img_settings_panel.dart';
+import 'inpaint_result_viewer.dart';
 import 'source_image_picker.dart';
 
 /// Top-level img2img editor.
@@ -37,6 +39,8 @@ class _Img2ImgEditorState extends State<Img2ImgEditor> {
 
   final FocusNode _img2imgFocusNode = FocusNode(skipTraversal: true);
   bool _showResult = false;
+  // The result viewer is flicking to the source (A/B compare) right now.
+  bool _resultViewerShowsSource = false;
   bool _hadSession = false;
   Object? _lastSourceImage;
 
@@ -103,6 +107,8 @@ class _Img2ImgEditorState extends State<Img2ImgEditor> {
     if (_showResult && !hasResult) {
       _showResult = false;
     }
+    // A cleared result unmounts the viewer; a later one starts on the result.
+    if (!hasResult) _resultViewerShowsSource = false;
 
     final mobile = isMobile(context);
 
@@ -120,7 +126,7 @@ class _Img2ImgEditorState extends State<Img2ImgEditor> {
                 children: [
                   const MaskCanvas(),
                   if (hasResult)
-                    _buildResultView(session.resultImageBytes!, img2imgNotifier)
+                    _buildResultView(session, img2imgNotifier)
                   else
                     const SizedBox.shrink(),
                 ],
@@ -133,13 +139,15 @@ class _Img2ImgEditorState extends State<Img2ImgEditor> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
-                    color: showingResult
+                    color: showingResult && !_resultViewerShowsSource
                         ? const Color(0xCC00CC66)
                         : const Color(0xCC000000),
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(
-                    showingResult ? l.img2imgResult : l.img2imgSource,
+                    showingResult && !_resultViewerShowsSource
+                        ? l.img2imgResult
+                        : l.img2imgSource,
                     style: TextStyle(
                       color: t.textPrimary,
                       fontSize: t.fontSize(9),
@@ -222,7 +230,7 @@ class _Img2ImgEditorState extends State<Img2ImgEditor> {
     );
   }
 
-  Widget _buildResultView(Uint8List resultBytes, Img2ImgNotifier img2imgNotifier) {
+  Widget _buildResultView(Img2ImgSession session, Img2ImgNotifier img2imgNotifier) {
     final t = context.t;
     final l = context.l;
 
@@ -230,15 +238,20 @@ class _Img2ImgEditorState extends State<Img2ImgEditor> {
       color: t.background,
       child: Column(
         children: [
-          // Result image
+          // Result image — zoomable, with source A/B flicker and slider
           Expanded(
-            child: FittedBox(
-              fit: BoxFit.contain,
-              child: Image.memory(
-                resultBytes,
-                gaplessPlayback: true,
-                filterQuality: FilterQuality.medium,
+            child: InpaintResultViewer(
+              resultBytes: session.resultImageBytes!,
+              sourceBytes: session.sourceImageBytes,
+              fallbackResultSize: Size(
+                session.effectiveOutputWidth.toDouble(),
+                session.effectiveOutputHeight.toDouble(),
               ),
+              onShowingSourceChanged: (showing) {
+                if (mounted && showing != _resultViewerShowsSource) {
+                  setState(() => _resultViewerShowsSource = showing);
+                }
+              },
             ),
           ),
 

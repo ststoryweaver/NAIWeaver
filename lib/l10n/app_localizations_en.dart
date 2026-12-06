@@ -3519,6 +3519,19 @@ class AppLocalizationsEn extends AppLocalizations {
       'Shared with the main page: changes here apply there too, and these characters are sent with every img2img and inpaint request.';
 
   @override
+  String get img2imgShowSource =>
+      'Show source — tap to toggle, hold to peek (desktop: hold Space)';
+
+  @override
+  String get img2imgCompareSlider => 'Compare slider';
+
+  @override
+  String get img2imgExitCompareSlider => 'Exit compare slider';
+
+  @override
+  String get img2imgResetZoom => 'Reset zoom (or double-tap)';
+
+  @override
   String get duplicateImageWarning =>
       'Image identical to last generation — try a different seed or check your vibes/references';
 
