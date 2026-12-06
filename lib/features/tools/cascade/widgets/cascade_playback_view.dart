@@ -9,6 +9,7 @@ import '../../../../core/l10n/l10n_extensions.dart';
 import '../../../../core/theme/theme_extensions.dart';
 import '../../../../core/utils/app_snackbar.dart';
 import '../../../../core/utils/responsive.dart';
+import '../../../../core/utils/tag_suggestion_helper.dart';
 import '../../../../core/utils/web_download.dart';
 import '../../../../core/widgets/tag_suggestion_overlay.dart';
 import '../providers/cascade_notifier.dart';
@@ -264,11 +265,7 @@ class _CascadePlaybackViewState extends State<CascadePlaybackView> {
                   textEditingController: _appearanceControllers[index],
                   focusNode: focusNode,
                   optionsBuilder: (TextEditingValue textEditingValue) {
-                    if (textEditingValue.text.isEmpty) return const Iterable<DanbooruTag>.empty();
-                    final lastPart = textEditingValue.text.split(',').last.trim();
-                    final minLength = TagService.containsNonAscii(lastPart) ? 1 : 2;
-                    if (lastPart.length < minLength) return const Iterable<DanbooruTag>.empty();
-                    return tagService.getSuggestions(lastPart);
+                    return _suggestionsAtCursor(textEditingValue, tagService);
                   },
                   displayStringForOption: (DanbooruTag option) =>
                       option.matchedAlias != null ? '${option.matchedAlias} → ${option.tag}' : option.tag,
@@ -301,13 +298,9 @@ class _CascadePlaybackViewState extends State<CascadePlaybackView> {
                   },
                   optionsViewBuilder: (context, onSelected, options) {
                     return _buildOptionsView(context, (option) {
-                      final insertText = option.matchedAlias ?? option.tag;
-                      final currentText = _appearanceControllers[index]!.text;
-                      final lastComma = currentText.lastIndexOf(',');
-                      final newText = lastComma == -1
-                          ? insertText
-                          : '${currentText.substring(0, lastComma + 1)} $insertText';
-                      notifier.updateAppearance(index, '$newText, ');
+                      final controller = _appearanceControllers[index]!;
+                      TagSuggestionHelper.applyTag(controller, option);
+                      notifier.updateAppearance(index, controller.text);
                     }, options);
                   },
                 ),
@@ -349,11 +342,7 @@ class _CascadePlaybackViewState extends State<CascadePlaybackView> {
       textEditingController: controller,
       focusNode: focusNode,
       optionsBuilder: (TextEditingValue textEditingValue) {
-        if (textEditingValue.text.isEmpty) return const Iterable<DanbooruTag>.empty();
-        final lastPart = textEditingValue.text.split(',').last.trim();
-        final minLength = TagService.containsNonAscii(lastPart) ? 1 : 2;
-        if (lastPart.length < minLength) return const Iterable<DanbooruTag>.empty();
-        return tagService.getSuggestions(lastPart);
+        return _suggestionsAtCursor(textEditingValue, tagService);
       },
       displayStringForOption: (DanbooruTag option) =>
           option.matchedAlias != null ? '${option.matchedAlias} → ${option.tag}' : option.tag,
@@ -376,16 +365,25 @@ class _CascadePlaybackViewState extends State<CascadePlaybackView> {
       },
       optionsViewBuilder: (context, onSelected, options) {
         return _buildOptionsView(context, (option) {
-          final insertText = option.matchedAlias ?? option.tag;
-          final currentText = controller.text;
-          final lastComma = currentText.lastIndexOf(',');
-          final newText = lastComma == -1
-              ? insertText
-              : '${currentText.substring(0, lastComma + 1)} $insertText';
-          onChanged('$newText, ');
+          TagSuggestionHelper.applyTag(controller, option);
+          onChanged(controller.text);
         }, options);
       },
     );
+  }
+
+  /// Danbooru suggestions for the tag under the cursor (not just the last
+  /// comma-separated segment), so editing mid-list completes the right tag.
+  Iterable<DanbooruTag> _suggestionsAtCursor(
+    TextEditingValue value,
+    TagService tagService,
+  ) {
+    if (value.text.isEmpty) return const Iterable<DanbooruTag>.empty();
+    return TagSuggestionHelper.getSuggestions(
+      text: value.text,
+      selection: value.selection,
+      tagService: tagService,
+    ).suggestions;
   }
 
   Widget _buildOptionsView(BuildContext context, AutocompleteOnSelected<DanbooruTag> onSelected, Iterable<DanbooruTag> options) {
