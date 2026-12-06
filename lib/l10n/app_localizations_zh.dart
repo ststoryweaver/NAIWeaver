@@ -1320,6 +1320,40 @@ class AppLocalizationsZh extends AppLocalizations {
   String get refNoSavedRefs => '暂无已保存的参考';
 
   @override
+  String refLibraryUnreadable(String path) {
+    return '无法读取已保存的参考库，本次会话中的更改不会被保存。备份位置：$path';
+  }
+
+  @override
+  String get refLibraryUnreadableNoBackup => '无法读取已保存的参考库，本次会话中的更改不会被保存。';
+
+  @override
+  String refLibrarySaveFailed(String error) {
+    return '无法保存参考库：$error';
+  }
+
+  @override
+  String get refExportImage => '导出原图';
+
+  @override
+  String get refSearchHint => '按名称或标签搜索';
+
+  @override
+  String get refClearFilters => '清除搜索和标签筛选';
+
+  @override
+  String get refNoMatches => '没有符合搜索条件的项目';
+
+  @override
+  String get refEditSaved => '编辑名称和标签';
+
+  @override
+  String get refTagsLabel => '标签';
+
+  @override
+  String get refAddTagHint => '添加标签（用逗号或回车分隔）';
+
+  @override
   String get packTitle => 'NAIWeaver 资源包';
 
   @override

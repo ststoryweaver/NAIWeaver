@@ -69,7 +69,15 @@ class SafExportService {
   /// export path, which overwrites via `File.writeAsBytes`.
   Future<void> writePng(String treeUri, String fileName, Uint8List bytes) async {
     final name = fileName.toLowerCase().endsWith('.png') ? fileName : '$fileName.png';
-    await _stream.writeFileBytes(treeUri, name, 'image/png', bytes, overwrite: true);
+    await writeFile(treeUri, name, 'image/png', bytes);
+  }
+
+  /// Writes [bytes] as [fileName] (extension included) with [mimeType] into
+  /// the SAF tree [treeUri], replacing a file of the same name — for exports
+  /// that are not PNG, e.g. a saved reference's original JPEG/WebP.
+  Future<void> writeFile(
+      String treeUri, String fileName, String mimeType, Uint8List bytes) async {
+    await _stream.writeFileBytes(treeUri, fileName, mimeType, bytes, overwrite: true);
   }
 
   /// Creates (if needed) the folder chain [relativePath] — a `/`-joined

@@ -2,12 +2,14 @@ import '../../../core/widgets/model_gate.dart';
 import '../../../core/utils/file_picker_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../../core/services/path_service.dart';
+import '../../../core/providers/reference_library_notifier.dart';
+import '../../../core/widgets/reference_library_widgets.dart';
 import '../../../core/services/reference_library_service.dart';
 import '../../../core/l10n/l10n_extensions.dart';
 import '../../../core/theme/theme_extensions.dart';
 import '../../../core/widgets/vision_slider.dart';
 import '../../../core/utils/app_snackbar.dart';
+import '../../../core/utils/image_export.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../core/services/novel_ai_service.dart';
 import '../models/vibe_transfer.dart';
@@ -21,60 +23,68 @@ class VibeTransferManager extends StatefulWidget {
 }
 
 class _VibeTransferManagerState extends State<VibeTransferManager> {
-  List<SavedVibeTransfer> _savedVibes = [];
-  bool _libraryLoaded = false;
+  final LibraryFilter _filter = LibraryFilter();
 
   @override
   void initState() {
     super.initState();
-    _loadLibrary();
+    context.read<ReferenceLibraryNotifier>().ensureLoaded();
+    _filter.addListener(_onFilterChanged);
   }
 
-  String get _libraryPath =>
-      context.read<PathService>().referenceLibraryFilePath;
+  @override
+  void dispose() {
+    _filter.dispose();
+    super.dispose();
+  }
 
-  Future<void> _loadLibrary() async {
-    final library = await ReferenceLibraryService.load(_libraryPath);
-    if (mounted) {
-      setState(() {
-        _savedVibes = library.vibeTransfers;
-        _libraryLoaded = true;
-      });
-    }
+  void _onFilterChanged() => setState(() {});
+
+  Future<void> _editSaved(SavedVibeTransfer saved) async {
+    final library = context.read<ReferenceLibraryNotifier>();
+    final edit = await showLibraryEntryEditor(
+      context,
+      name: saved.name,
+      tags: saved.tags,
+      suggestions: tagsInUse([
+        ...library.directorRefs.map((r) => r.tags),
+        ...library.vibeTransfers.map((v) => v.tags),
+      ]).map((e) => e.key).toList(),
+      accent: context.tRead.accentVibeTransfer,
+    );
+    if (edit == null || !mounted) return;
+    final ok = await library
+        .updateVibe(saved.copyWith(name: edit.name, tags: edit.tags));
+    if (!ok && mounted) showLibraryReadOnlySnackBar(context);
   }
 
   Future<void> _saveToLibrary(VibeTransfer vibe) async {
     final name = await _promptForName(context, context.l.refSaveVibe);
-    if (name == null || name.isEmpty) return;
+    if (name == null || name.isEmpty || !mounted) return;
 
     final saved = SavedVibeTransfer(
       name: name,
       vibe: vibe,
       savedAt: DateTime.now(),
     );
-
-    final library = await ReferenceLibraryService.load(_libraryPath);
-    library.vibeTransfers = [...library.vibeTransfers, saved];
-    await ReferenceLibraryService.save(_libraryPath, library);
-    setState(() => _savedVibes = library.vibeTransfers);
+    final ok = await context.read<ReferenceLibraryNotifier>().addVibe(saved);
+    if (!ok && mounted) showLibraryReadOnlySnackBar(context);
   }
 
-  Future<void> _deleteSaved(int index) async {
-    final library = await ReferenceLibraryService.load(_libraryPath);
-    library.vibeTransfers = List.from(library.vibeTransfers)..removeAt(index);
-    await ReferenceLibraryService.save(_libraryPath, library);
-    setState(() => _savedVibes = library.vibeTransfers);
+  Future<void> _deleteSaved(SavedVibeTransfer saved) async {
+    final ok =
+        await context.read<ReferenceLibraryNotifier>().removeVibe(saved.id);
+    if (!ok && mounted) showLibraryReadOnlySnackBar(context);
   }
 
-  Future<void> _reorderSaved(int oldIndex, int newIndex) async {
+  Future<void> _reorderSaved(
+      List<SavedVibeTransfer> shown, int oldIndex, int newIndex) async {
     if (newIndex > oldIndex) newIndex--;
-    final reordered = List<SavedVibeTransfer>.from(_savedVibes);
-    final item = reordered.removeAt(oldIndex);
-    reordered.insert(newIndex, item);
-    final library = await ReferenceLibraryService.load(_libraryPath);
-    library.vibeTransfers = reordered;
-    await ReferenceLibraryService.save(_libraryPath, library);
-    setState(() => _savedVibes = reordered);
+    final ids = shown.map((v) => v.id).toList();
+    final id = ids.removeAt(oldIndex);
+    final ok = await context.read<ReferenceLibraryNotifier>().moveVibe(id,
+        beforeId: newIndex < ids.length ? ids[newIndex] : null);
+    if (!ok && mounted) showLibraryReadOnlySnackBar(context);
   }
 
   void _loadSaved(SavedVibeTransfer saved) {
@@ -155,6 +165,7 @@ class _VibeTransferManagerState extends State<VibeTransferManager> {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
+    final library = context.watch<ReferenceLibraryNotifier>();
     return Consumer<VibeTransferNotifier>(
       builder: (context, notifier, _) {
         final vibes = notifier.vibes;
@@ -222,9 +233,10 @@ class _VibeTransferManagerState extends State<VibeTransferManager> {
 
             // Vibe list
             Expanded(
-              child: vibes.isEmpty && _savedVibes.isEmpty
+              child: vibes.isEmpty && library.vibeTransfers.isEmpty
                   ? _buildEmptyState(context)
-                  : _buildList(context, notifier, vibes),
+                  : _buildList(
+                      context, library.vibeTransfers, library, notifier, vibes),
             ),
           ],
         );
@@ -281,86 +293,122 @@ class _VibeTransferManagerState extends State<VibeTransferManager> {
     );
   }
 
-  Widget _buildList(BuildContext context, VibeTransferNotifier notifier,
+  Widget _buildList(BuildContext context, List<SavedVibeTransfer> saved,
+      ReferenceLibraryNotifier library, VibeTransferNotifier notifier,
       List<VibeTransfer> vibes) {
     final t = context.t;
+    final available = tagsInUse(saved.map((e) => e.tags));
+    final requiredTags = _filter.effectiveTags(available);
+    final shown =
+        saved.where((e) => e.matches(_filter.query, requiredTags)).toList();
     return Padding(
-      padding: const EdgeInsets.all(16),
-      child: ListView(
-        children: [
-          ...vibes.map((vibe) => _VibeCard(
-                vibe: vibe,
-                onStrengthChanged: (v) =>
-                    notifier.updateStrength(vibe.id, v),
-                onInfoExtractedChanged: (v) =>
-                    notifier.updateInfoExtracted(vibe.id, v),
-                onRemove: () => notifier.removeVibe(vibe.id),
-                onSave: () => _saveToLibrary(vibe),
-              )),
-          const SizedBox(height: 16),
-          Center(
-            child: ElevatedButton.icon(
-              onPressed: () => _pickAndAdd(context),
-              icon: const Icon(Icons.add_photo_alternate, size: 14),
-              label: Text(
-                context.l.refAddVibe,
-                style: TextStyle(
-                    fontSize: t.fontSize(9),
-                    letterSpacing: 1,
-                    fontWeight: FontWeight.bold),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: t.textMinimal,
-                foregroundColor: t.textSecondary,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(4)),
-                elevation: 0,
-              ),
-            ),
-          ),
-
-          // Saved Library Section
-          if (_libraryLoaded && _savedVibes.isNotEmpty) ...[
-            const SizedBox(height: 24),
-            Divider(height: 1, color: t.textMinimal),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      // Slivers so the saved library is built lazily: only the visible cards
+      // exist, however many hundreds are saved.
+      child: CustomScrollView(
+        slivers: [
+          const SliverToBoxAdapter(child: SizedBox(height: 16)),
+          SliverList.list(children: [
+            ...vibes.map((vibe) => _VibeCard(
+                  vibe: vibe,
+                  onStrengthChanged: (v) =>
+                      notifier.updateStrength(vibe.id, v),
+                  onInfoExtractedChanged: (v) =>
+                      notifier.updateInfoExtracted(vibe.id, v),
+                  onRemove: () => notifier.removeVibe(vibe.id),
+                  onSave: () => _saveToLibrary(vibe),
+                )),
             const SizedBox(height: 16),
-            Text(
-              context.l.refSavedSection,
-              style: TextStyle(
-                fontWeight: FontWeight.w900,
-                fontSize: t.fontSize(10),
-                letterSpacing: 3,
-                color: t.textDisabled,
+            Center(
+              child: ElevatedButton.icon(
+                onPressed: () => _pickAndAdd(context),
+                icon: const Icon(Icons.add_photo_alternate, size: 14),
+                label: Text(
+                  context.l.refAddVibe,
+                  style: TextStyle(
+                      fontSize: t.fontSize(9),
+                      letterSpacing: 1,
+                      fontWeight: FontWeight.bold),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: t.textMinimal,
+                  foregroundColor: t.textSecondary,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(4)),
+                  elevation: 0,
+                ),
               ),
             ),
-            const SizedBox(height: 12),
-            PrimaryScrollController.none(
-              child: ReorderableListView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                buildDefaultDragHandles: false,
-                itemCount: _savedVibes.length,
-                onReorder: _reorderSaved,
+
+            const SizedBox(height: 16),
+            const ReferenceLibraryStatusBanner(),
+          ]),
+          if (library.isLoaded && saved.isNotEmpty) ...[
+            SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 8),
+                  Divider(height: 1, color: t.textMinimal),
+                  const SizedBox(height: 16),
+                  Text(
+                    context.l.refSavedSection,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: t.fontSize(10),
+                      letterSpacing: 3,
+                      color: t.textDisabled,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  LibraryFilterBar(
+                    filter: _filter,
+                    availableTags: available,
+                    shown: shown.length,
+                    total: saved.length,
+                    accent: t.accentVibeTransfer,
+                  ),
+                  const SizedBox(height: 12),
+                ],
+              ),
+            ),
+            if (shown.isEmpty)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text(
+                    context.l.refNoMatches,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        color: t.textDisabled, fontSize: t.fontSize(9)),
+                  ),
+                ),
+              )
+            else
+              SliverReorderableList(
+                itemCount: shown.length,
+                onReorder: (o, n) => _reorderSaved(shown, o, n),
                 proxyDecorator: (child, index, animation) => Material(
                   color: Colors.transparent,
                   elevation: 4,
                   child: child,
                 ),
                 itemBuilder: (context, idx) {
-                  final saved = _savedVibes[idx];
+                  final entry = shown[idx];
                   return _SavedVibeCard(
-                    key: ValueKey(saved.name + idx.toString()),
-                    saved: saved,
+                    key: ValueKey(entry.id),
+                    saved: entry,
                     index: idx,
-                    onLoad: () => _loadSaved(saved),
-                    onDelete: () => _deleteSaved(idx),
+                    onLoad: () => _loadSaved(entry),
+                    onEdit: () => _editSaved(entry),
+                    onDelete: () => _deleteSaved(entry),
                   );
                 },
               ),
-            ),
           ],
+          const SliverToBoxAdapter(child: SizedBox(height: 16)),
         ],
       ),
     );
@@ -481,6 +529,7 @@ class _SavedVibeCard extends StatelessWidget {
   final SavedVibeTransfer saved;
   final int index;
   final VoidCallback onLoad;
+  final VoidCallback onEdit;
   final VoidCallback onDelete;
 
   const _SavedVibeCard({
@@ -488,6 +537,7 @@ class _SavedVibeCard extends StatelessWidget {
     required this.saved,
     required this.index,
     required this.onLoad,
+    required this.onEdit,
     required this.onDelete,
   });
 
@@ -499,72 +549,107 @@ class _SavedVibeCard extends StatelessWidget {
     final mobile = isMobile(context);
     final thumbSize = mobile ? 48.0 : 56.0;
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: t.borderSubtle,
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: t.textMinimal, width: 0.5),
-      ),
-      child: Row(
-        children: [
-          ReorderableDragStartListener(
-            index: index,
-            child: Icon(Icons.drag_handle, size: 14, color: t.textDisabled),
-          ),
-          const SizedBox(width: 8),
-          Container(
-            width: thumbSize,
-            height: thumbSize,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(4),
-              border: Border.all(color: _vibeGreen.withValues(alpha: 0.5), width: 0.5),
-              image: DecorationImage(
-                image: MemoryImage(saved.vibe.originalImageBytes),
-                fit: BoxFit.cover,
+    // Long-press anywhere on the card edits name and tags.
+    return GestureDetector(
+      onLongPress: onEdit,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: t.borderSubtle,
+          borderRadius: BorderRadius.circular(4),
+          border: Border.all(color: t.textMinimal, width: 0.5),
+        ),
+        child: Row(
+          children: [
+            ReorderableDragStartListener(
+              index: index,
+              child: Icon(Icons.drag_handle, size: 14, color: t.textDisabled),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              width: thumbSize,
+              height: thumbSize,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(4),
+                border: Border.all(color: _vibeGreen.withValues(alpha: 0.5), width: 0.5),
+                image: DecorationImage(
+                  // Decode at thumbnail size, not full resolution.
+                  image: ResizeImage(
+                      MemoryImage(saved.vibe.originalImageBytes),
+                      width: 160,
+                      policy: ResizeImagePolicy.fit),
+                  fit: BoxFit.cover,
+                ),
               ),
             ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  saved.name,
-                  style: TextStyle(
-                    fontSize: t.fontSize(10),
-                    fontWeight: FontWeight.bold,
-                    color: t.textPrimary,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    saved.name,
+                    style: TextStyle(
+                      fontSize: t.fontSize(10),
+                      fontWeight: FontWeight.bold,
+                      color: t.textPrimary,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '${context.l.refStrengthShort} ${saved.vibe.strength.toStringAsFixed(2)}  ${context.l.refInfoExtractedShort} ${saved.vibe.infoExtracted.toStringAsFixed(2)}',
-                  style: TextStyle(
-                    fontSize: t.fontSize(8),
-                    color: t.textTertiary,
-                    letterSpacing: 0.5,
+                  const SizedBox(height: 2),
+                  Text(
+                    '${context.l.refStrengthShort} ${saved.vibe.strength.toStringAsFixed(2)}  ${context.l.refInfoExtractedShort} ${saved.vibe.infoExtracted.toStringAsFixed(2)}',
+                    style: TextStyle(
+                      fontSize: t.fontSize(8),
+                      color: t.textTertiary,
+                      letterSpacing: 0.5,
+                    ),
                   ),
+                  if (saved.tags.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    LibraryTagLine(tags: saved.tags),
+                  ],
+                ],
+              ),
+            ),
+            GestureDetector(
+              onTap: onLoad,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Icon(Icons.add_circle_outline,
+                    size: 18, color: _vibeGreen),
+              ),
+            ),
+            Tooltip(
+              message: context.l.refEditSaved,
+              child: GestureDetector(
+                onTap: onEdit,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Icon(Icons.sell_outlined,
+                      size: 15, color: t.textDisabled),
                 ),
-              ],
+              ),
             ),
-          ),
-          GestureDetector(
-            onTap: onLoad,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Icon(Icons.add_circle_outline,
-                  size: 18, color: _vibeGreen),
+            Tooltip(
+              message: context.l.refExportImage,
+              child: GestureDetector(
+                onTap: () => exportOriginalImage(
+                    context, saved.vibe.originalImageBytes, saved.name),
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Icon(Icons.file_download_outlined,
+                      size: 16, color: t.textDisabled),
+                ),
+              ),
             ),
-          ),
-          GestureDetector(
-            onTap: onDelete,
-            child: Icon(Icons.delete_outline,
-                size: 16, color: t.accentDanger),
-          ),
-        ],
+            GestureDetector(
+              onTap: onDelete,
+              child: Icon(Icons.delete_outline,
+                  size: 16, color: t.accentDanger),
+            ),
+          ],
+        ),
       ),
     );
   }
