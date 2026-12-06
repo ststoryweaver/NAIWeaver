@@ -1893,8 +1893,12 @@ class GenerationNotifier extends ChangeNotifier {
               (action != 'infill' || caps.characterReferenceInfill)
           ? _directorRefNotifier?.buildPayload(caps)
           : null;
-      final vibePayload =
-          caps.vibeTransfer ? _vibeTransferNotifier?.buildPayload() : null;
+      // Vibes follow the model the user selected as well as the body model:
+      // a V5 Curated inpaint runs on V4.5 Curated, which would accept them,
+      // but V5 tells the user vibes are kept and not sent (and >4 cost Anlas).
+      final vibePayload = _state.model.caps.vibeTransfer && caps.vibeTransfer
+          ? _vibeTransferNotifier?.buildPayload()
+          : null;
 
       // Same wildcard + alias processing as txt2img, so `__name__` and
       // aliases behave identically on the i2i / inpaint page.

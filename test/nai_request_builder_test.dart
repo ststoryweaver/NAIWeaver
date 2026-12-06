@@ -385,6 +385,30 @@ void main() {
       expect(p['director_reference_strength_values'], [2.5]);
     });
 
+    test('V5 Curated inpainting (V4.5 Curated body) still drops vibes', () {
+      Map<String, dynamic> infill(NaiModel m) => _params(buildNaiGenerateBody(
+            model: m,
+            prompt: 'x',
+            width: 64,
+            height: 64,
+            seed: 1,
+            action: 'infill',
+            sourceImageBase64: 'S',
+            maskBase64: 'M',
+            vibeTransferImages: ['VIBE'],
+            vibeTransferStrengths: [0.6],
+            vibeTransferInfoExtracted: [1.0],
+          ));
+      for (final m in [NaiModel.v5Curated, NaiModel.v5Full]) {
+        final p = infill(m);
+        for (final k in p.keys) {
+          expect(k.startsWith('reference_'), isFalse, reason: '${m.id}: $k');
+        }
+      }
+      // V4.5 Curated inpainting is unchanged: it still sends them.
+      expect(infill(NaiModel.v45Curated)['reference_image_multiple'], ['VIBE']);
+    });
+
     test('V5 Full inpainting drops Precise Reference; V5 Curated (routed '
         'to V4.5 Curated inpaint) keeps it', () {
       Map<String, dynamic> infill(NaiModel m) => _params(buildNaiGenerateBody(
