@@ -465,6 +465,7 @@
   "refNoSavedRefs": "暂无已保存的参考",
   "refLibraryUnreadable": "无法读取已保存的参考库，本次会话中的更改不会被保存。备份位置：{path}",
   "refLibraryUnreadableNoBackup": "无法读取已保存的参考库，本次会话中的更改不会被保存。",
+  "refLibraryIndexMissing": "已保存参考库的索引文件丢失，但其图片文件夹不为空，因此本次会话中参考库为只读，其中的任何内容都不会被删除。请恢复 index.json，或将图片移出 {path}",
   "refLibrarySaveFailed": "无法保存参考库：{error}",
   "refExportImage": "导出原图",
   "refSearchHint": "按名称或标签搜索",

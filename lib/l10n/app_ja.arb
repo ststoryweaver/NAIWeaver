@@ -429,6 +429,7 @@
   "refNoSavedRefs": "保存されたリファレンスがありません",
   "refLibraryUnreadable": "保存済みライブラリを読み込めなかったため、このセッションでの変更は保存されません。バックアップ: {path}",
   "refLibraryUnreadableNoBackup": "保存済みライブラリを読み込めなかったため、このセッションでの変更は保存されません。",
+  "refLibraryIndexMissing": "保存済みライブラリのインデックスファイルがありませんが、画像フォルダーは空ではありません。このセッションではライブラリは読み取り専用となり、何も削除されません。index.json を復元するか、{path} から画像を移動してください。",
   "refLibrarySaveFailed": "リファレンスライブラリを保存できませんでした: {error}",
   "refExportImage": "元画像を書き出す",
   "refSearchHint": "名前・タグで検索",

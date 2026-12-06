@@ -300,6 +300,19 @@ class ReferenceLibraryCorruptException implements Exception {
       'Reference library unreadable ($cause); backup at $backupPath';
 }
 
+/// The library's `index.json` is missing although its `images/` folder holds
+/// files. Without the index there is no telling which images are still
+/// wanted, so the library is read-only (nothing is deleted or overwritten)
+/// until the index is restored or the folder is moved away. [imagesDir] is
+/// the folder that was left untouched.
+class ReferenceLibraryIndexMissingException
+    extends ReferenceLibraryCorruptException {
+  final String imagesDir;
+  ReferenceLibraryIndexMissingException(this.imagesDir, int fileCount)
+      : super('', StateError('index.json is missing but $imagesDir holds '
+            '$fileCount file(s)'));
+}
+
 /// Where the saved reference library lives.
 abstract class ReferenceLibraryStorage {
   /// Throws [ReferenceLibraryCorruptException] when the stored data exists but
@@ -375,6 +388,17 @@ class FileReferenceLibraryStorage implements ReferenceLibraryStorage {
   /// on disk. Lets a save skip images that were already written.
   final Map<String, String> _imageFiles = {};
 
+  /// Whether this session's load read a valid index (or migrated a readable
+  /// legacy file, or found a genuinely empty library). Orphan images are only
+  /// deleted when it is set: an index that was absent, from a newer version
+  /// or of an unexpected shape says nothing about which images are wanted.
+  bool _loadedCleanly = false;
+
+  /// Set when the last load threw. Saving is then refused here as well as in
+  /// [ReferenceLibraryNotifier]: writing an index next to images it does not
+  /// list would let the next clean load delete them as orphans.
+  bool _loadFailed = false;
+
   Future<void> _chain = Future.value();
 
   /// Serialises loads and saves so two saves never interleave their file
@@ -386,24 +410,42 @@ class FileReferenceLibraryStorage implements ReferenceLibraryStorage {
   }
 
   @override
-  Future<ReferenceLibrary> load() => _serial(_load);
+  Future<ReferenceLibrary> load() => _serial(() async {
+        try {
+          final lib = await _load();
+          _loadFailed = false;
+          return lib;
+        } catch (_) {
+          _loadFailed = true;
+          rethrow;
+        }
+      });
 
   @override
-  Future<void> save(ReferenceLibrary library) => _serial(() => _save(library));
+  Future<void> save(ReferenceLibrary library) => _serial(() async {
+        if (_loadFailed) {
+          throw StateError('reference library is read-only: it could not be '
+              'loaded this session');
+        }
+        await _save(library);
+      });
 
   Future<ReferenceLibrary> _load() async {
     _imageFiles.clear();
+    _loadedCleanly = false;
     final index = File(indexPath);
     if (await index.exists()) {
       final raw = await index.readAsString();
       final Map<String, dynamic> json;
       try {
         json = jsonDecode(raw) as Map<String, dynamic>;
+        _checkIndexShape(json);
       } catch (e) {
         throw ReferenceLibraryCorruptException(
             await _backupCorrupt(indexPath), e);
       }
       final lib = await _decodeIndex(json);
+      _loadedCleanly = true;
       await _deleteOrphanImages(extraKeep: [
         ...lib.unreadableDirectorRefs,
         ...lib.unreadableVibeTransfers,
@@ -412,23 +454,65 @@ class FileReferenceLibraryStorage implements ReferenceLibraryStorage {
     }
 
     final legacy = File(legacyPath);
-    if (!await legacy.exists()) return ReferenceLibrary();
-    final raw = await legacy.readAsString();
-    if (raw.trim().isEmpty) return ReferenceLibrary();
-    final ReferenceLibrary lib;
-    try {
-      lib = ReferenceLibrary.fromJson(jsonDecode(raw) as Map<String, dynamic>);
-    } catch (e) {
-      throw ReferenceLibraryCorruptException(
-          await _backupCorrupt(legacyPath), e);
+    if (await legacy.exists()) {
+      final raw = await legacy.readAsString();
+      if (raw.trim().isNotEmpty) {
+        final ReferenceLibrary lib;
+        try {
+          lib = ReferenceLibrary.fromJson(
+              jsonDecode(raw) as Map<String, dynamic>);
+        } catch (e) {
+          throw ReferenceLibraryCorruptException(
+              await _backupCorrupt(legacyPath), e);
+        }
+        // The legacy file is the whole library, so anything else in images/
+        // is a leftover from an interrupted earlier migration.
+        _loadedCleanly = true;
+        // Migrate. If writing the new layout fails, the legacy file is left
+        // where it is and the next launch tries again.
+        await _save(lib);
+        await legacy.rename(migratedLegacyPath);
+        debugPrint('ReferenceLibrary: migrated ${lib.directorRefs.length} '
+            'refs + ${lib.vibeTransfers.length} vibes to $libraryDir');
+        return lib;
+      }
     }
-    // Migrate. If writing the new layout fails, the legacy file is left where
-    // it is and the next launch tries again.
-    await _save(lib);
-    await legacy.rename(migratedLegacyPath);
-    debugPrint('ReferenceLibrary: migrated ${lib.directorRefs.length} refs + '
-        '${lib.vibeTransfers.length} vibes to $libraryDir');
-    return lib;
+
+    // No index and nothing to migrate. With an empty (or absent) images/
+    // folder that is a fresh library; with files in it the index was lost,
+    // and saving an empty index would make every image an orphan.
+    final images = Directory(imagesDir);
+    if (await images.exists()) {
+      final files = await images.list().where((e) => e is File).length;
+      if (files > 0) {
+        throw ReferenceLibraryIndexMissingException(imagesDir, files);
+      }
+    }
+    _loadedCleanly = true;
+    return ReferenceLibrary();
+  }
+
+  /// Rejects an index this version must not rewrite: one from a newer format
+  /// (its fields may mean something else) or whose entry lists are not lists.
+  /// Either would otherwise load as an empty library whose next save deletes
+  /// every image.
+  static void _checkIndexShape(Map<String, dynamic> json) {
+    final version = json['version'];
+    if (version is! int || version < 1) {
+      throw FormatException('index has no valid version: $version');
+    }
+    if (version > formatVersion) {
+      throw FormatException('index version $version is newer than '
+          'this app understands ($formatVersion)');
+    }
+    for (final key in const ['directorRefs', 'vibeTransfers']) {
+      if (!json.containsKey(key)) {
+        throw FormatException('index has no "$key" list');
+      }
+      if (json[key] is! List) {
+        throw FormatException('index "$key" is not a list');
+      }
+    }
   }
 
   /// Copies [path] to a `.corrupt` sibling (never replacing an earlier
@@ -550,6 +634,7 @@ class FileReferenceLibraryStorage implements ReferenceLibraryStorage {
       for (final v in library.vibeTransfers) v.id,
     };
     _imageFiles.removeWhere((id, _) => !live.contains(id));
+    if (!_loadedCleanly) return;
     await _deleteOrphanImages(extraKeep: [
       ...library.unreadableDirectorRefs,
       ...library.unreadableVibeTransfers,

@@ -2578,6 +2578,12 @@ abstract class AppLocalizations {
   /// **'The saved library could not be read, so changes to it won\'t be saved this session.'**
   String get refLibraryUnreadableNoBackup;
 
+  /// No description provided for @refLibraryIndexMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'The saved library\'s index file is missing but its image folder is not empty, so the library is read-only this session and nothing in it will be deleted. Restore index.json or move the images out of {path}'**
+  String refLibraryIndexMissing(String path);
+
   /// No description provided for @refLibrarySaveFailed.
   ///
   /// In en, this message translates to:

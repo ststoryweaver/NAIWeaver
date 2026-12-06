@@ -173,6 +173,126 @@ void main() {
       expect(File(storage.indexPath).readAsStringSync(), 'garbage');
     });
 
+    /// An index this version must not trust, next to one real image.
+    Future<void> writeIndex(Object index) async {
+      Directory(storage.imagesDir).createSync(recursive: true);
+      File(p.join(storage.imagesDir, 'abc.png')).writeAsBytesSync(png);
+      File(storage.indexPath).writeAsStringSync(jsonEncode(index));
+    }
+
+    Future<void> expectUntouchedAndReadOnly(String indexBefore) async {
+      final notifier = ReferenceLibraryNotifier(storage);
+      await notifier.ensureLoaded();
+      expect(notifier.isReadOnly, isTrue);
+      expect(notifier.loadError, isNotNull);
+      expect(notifier.loadError!.backupPath, '${storage.indexPath}.corrupt');
+      expect(await notifier.addDirectorRef(ref('new', jpeg)), isFalse);
+      expect(await notifier.addVibe(vibe('v', jpeg)), isFalse);
+      await notifier.flush();
+      expect(imageFiles(), ['abc.png']);
+      expect(File(p.join(storage.imagesDir, 'abc.png')).readAsBytesSync(), png);
+      expect(File(storage.indexPath).readAsStringSync(), indexBefore);
+    }
+
+    test('an index from a newer version is read-only and keeps its images',
+        () async {
+      final entry = ref('a', png, id: 'abc').toJson(includeImage: false)
+        ..['image'] = 'images/abc.png';
+      await writeIndex({
+        'version': FileReferenceLibraryStorage.formatVersion + 1,
+        'entries': [entry],
+      });
+      await expectUntouchedAndReadOnly(
+          File(storage.indexPath).readAsStringSync());
+    });
+
+    test('a newer version keeps its images even with familiar fields',
+        () async {
+      final entry = ref('a', png, id: 'abc').toJson(includeImage: false)
+        ..['image'] = 'images/abc.png';
+      await writeIndex({
+        'version': FileReferenceLibraryStorage.formatVersion + 1,
+        'directorRefs': [entry],
+        'vibeTransfers': [],
+      });
+      await expectUntouchedAndReadOnly(
+          File(storage.indexPath).readAsStringSync());
+    });
+
+    for (final bad in <String, Map<String, Object?>>{
+      'directorRefs is a map': {
+        'version': 2,
+        'directorRefs': {'abc': 'images/abc.png'},
+        'vibeTransfers': [],
+      },
+      'vibeTransfers is a string': {
+        'version': 2,
+        'directorRefs': [],
+        'vibeTransfers': 'images/abc.png',
+      },
+      'a list field is missing': {'version': 2, 'directorRefs': []},
+      'the version is missing': {'directorRefs': [], 'vibeTransfers': []},
+      'the version is not a number': {
+        'version': '2',
+        'directorRefs': [],
+        'vibeTransfers': [],
+      },
+    }.entries) {
+      test('an index where ${bad.key} is read-only and keeps its images',
+          () async {
+        await writeIndex(bad.value);
+        await expectUntouchedAndReadOnly(
+            File(storage.indexPath).readAsStringSync());
+      });
+    }
+
+    test('a top-level list is read-only and keeps its images', () async {
+      await writeIndex([
+        {'image': 'images/abc.png'}
+      ]);
+      await expectUntouchedAndReadOnly(
+          File(storage.indexPath).readAsStringSync());
+    });
+
+    test('a missing index never deletes the images it left behind',
+        () async {
+      Directory(storage.imagesDir).createSync(recursive: true);
+      File(p.join(storage.imagesDir, 'abc.png')).writeAsBytesSync(png);
+      File(p.join(storage.imagesDir, 'def.jpg')).writeAsBytesSync(jpeg);
+
+      final notifier = ReferenceLibraryNotifier(storage);
+      await notifier.ensureLoaded();
+      expect(notifier.isReadOnly, isTrue);
+      expect(notifier.loadError, isA<ReferenceLibraryIndexMissingException>());
+      expect(
+          (notifier.loadError! as ReferenceLibraryIndexMissingException)
+              .imagesDir,
+          storage.imagesDir);
+      expect(await notifier.addDirectorRef(ref('new', png)), isFalse);
+      await notifier.flush();
+      // The storage itself refuses too, so no index ever lands next to
+      // images it does not list (the next clean load would delete them).
+      await expectLater(
+          storage.save(ReferenceLibrary()..directorRefs = [ref('x', png)]),
+          throwsStateError);
+      expect(File(storage.indexPath).existsSync(), isFalse);
+
+      // A later launch is still read-only, still deleting nothing.
+      await expectLater(FileReferenceLibraryStorage(baseDir: tmp.path).load(),
+          throwsA(isA<ReferenceLibraryIndexMissingException>()));
+      expect(imageFiles(), ['abc.png', 'def.jpg']);
+    });
+
+    test('a missing index with an empty images/ folder is a fresh library',
+        () async {
+      Directory(storage.imagesDir).createSync(recursive: true);
+      final notifier = ReferenceLibraryNotifier(storage);
+      expect(await notifier.addDirectorRef(ref('a', png)), isTrue);
+      await notifier.flush();
+      expect(notifier.isReadOnly, isFalse);
+      expect(imageFiles(), ['${notifier.directorRefs.single.id}.png']);
+    });
+
     test('missing image keeps the entry raw through later saves', () async {
       final notifier = ReferenceLibraryNotifier(storage);
       await notifier.addDirectorRef(ref('a', png));
@@ -296,7 +416,9 @@ void main() {
           ref(name, png, id: 'dup').toJson(includeImage: false)
             ..['image'] = image;
       File(storage.indexPath).writeAsStringSync(jsonEncode({
+        'version': 2,
         'directorRefs': [entry('one', 'images/a.png'), entry('two', 'images/b.jpg')],
+        'vibeTransfers': [],
       }));
 
       final lib = await storage.load();

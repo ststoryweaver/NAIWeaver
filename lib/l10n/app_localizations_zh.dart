@@ -1328,6 +1328,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get refLibraryUnreadableNoBackup => '无法读取已保存的参考库，本次会话中的更改不会被保存。';
 
   @override
+  String refLibraryIndexMissing(String path) {
+    return '已保存参考库的索引文件丢失，但其图片文件夹不为空，因此本次会话中参考库为只读，其中的任何内容都不会被删除。请恢复 index.json，或将图片移出 $path';
+  }
+
+  @override
   String refLibrarySaveFailed(String error) {
     return '无法保存参考库：$error';
   }
