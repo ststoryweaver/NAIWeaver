@@ -529,7 +529,7 @@ class NaiSubscription {
 
 /// What a single generation is expected to cost, before sending it.
 enum NaiCostKind {
-  /// Unlimited on the user's plan (V4.5 on Opus, normal size, ≤28 steps, no base image).
+  /// Unlimited on the user's plan (V4.5 on Opus, normal size, ≤28 steps).
   free,
 
   /// Draws from the V5 Opus allowance.
@@ -543,20 +543,21 @@ enum NaiCostKind {
 }
 
 /// Pre-flight cost classification mirroring NovelAI's "free on Opus" rule:
-/// one image, no base image, ≤ 1024×1024 px, ≤ 28 steps — plus the V5
-/// battery. The exact Anlas price is not modelled (unverified); this only
+/// one image, ≤ 1024×1024 px, ≤ 28 steps — plus the V5 battery. An input
+/// image does not break the rule (NovelAI documents Opus Focused Inpainting
+/// as free; novelai-python's `_cost.py` has no image condition), so this
+/// covers img2img and inpaint too. Enhance "Max" is charged regardless and
+/// is not classified here. The exact Anlas price is not modelled (unverified); this only
 /// answers "free / allowance / costs Anlas".
 NaiCostKind estimateCostKind({
   required NaiModel model,
   required int width,
   required int height,
   required int steps,
-  required bool hasBaseImage,
   required NaiSubscription? subscription,
 }) {
   if (subscription == null) return NaiCostKind.unknown;
-  final withinFreeRule =
-      !hasBaseImage && width * height <= 1024 * 1024 && steps <= 28;
+  final withinFreeRule = width * height <= 1024 * 1024 && steps <= 28;
   if (!subscription.isOpus || !withinFreeRule) return NaiCostKind.anlas;
   if (model.opusUnlimited) return NaiCostKind.free;
   final usage = subscription.usage;
