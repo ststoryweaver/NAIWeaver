@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
 
+import '../../../../core/utils/image_utils.dart';
 import '../../../generation/models/nai_character.dart';
 
 /// Focused Inpaint (issue #22): inpaint a crop around the mask at ~1 MP, then
@@ -538,15 +539,9 @@ Uint8List _compositeInIsolate(_CompositeParams p) {
     resultRgb: _rgbBytes(sized),
   );
   final image = _rgbImage(out, job.width, job.height);
-  // Carry NovelAI's own chunks (Comment etc.) over; the PNG encoder only
-  // writes Latin-1 tEXt, and the save path re-adds the app's record anyway.
-  final text = result.textData;
-  if (text != null) {
-    final latin = <String, String>{
-      for (final e in text.entries)
-        if (e.value.codeUnits.every((c) => c <= 0xFF)) e.key: e.value,
-    };
-    if (latin.isNotEmpty) image.textData = latin;
-  }
-  return Uint8List.fromList(img.encodePng(image));
+  // Carry NovelAI's own text chunks (Comment etc.) over byte-for-byte: a
+  // decode/encode through package:image keeps only Latin-1 tEXt, which lost
+  // any UTF-8 iTXt or compressed zTXt. The save path re-adds the app's record.
+  return copyPngTextChunks(
+      p.resultBytes, Uint8List.fromList(img.encodePng(image)));
 }

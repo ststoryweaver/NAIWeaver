@@ -31,28 +31,77 @@ Uint8List injectMetadata(Map<String, dynamic> data) {
   final comment = Map<String, dynamic>.of(metadata)
     ..removeWhere((k, _) => _binaryMetadataKeys.contains(k));
 
-  // NovelAI's own chunks (Title/Description/Software/Source/Comment) survive
-  // the decode; overlay ours on top. `Source` names the model family and
-  // is only known for sure when NovelAI wrote it, so keep theirs if present.
+  // NovelAI's own chunks (Title/Description/Software/Source/Comment) are
+  // carried over; ours overlay the keys we set. `Source` names the model
+  // family and is only known for sure when NovelAI wrote it, so keep theirs
+  // if present.
   //
   // `Comment` is NovelAI's canonical provenance record (it can carry keys the
-  // app's reconstruction lacks, e.g. signed fields) — when present it is kept
+  // app's reconstruction lacks, e.g. `signed_hash`) — when present it is kept
   // verbatim and the app's record goes into its own `NAIWeaver` chunk instead;
   // [extractMetadata] overlays that back for readers. Only images with no NAI
   // Comment (edited or non-NAI sources) get the app's record under `Comment`.
-  final existing = image.textData ?? const <String, String>{};
+  //
+  // The existing chunks are read from the bytes, not from `image.textData`:
+  // package:image only decodes `tEXt`, so a Comment NovelAI wrote as UTF-8
+  // `iTXt` (or compressed `zTXt`) was invisible and got replaced. Chunks we
+  // don't overwrite are then copied byte-for-byte, in whatever type they were.
+  final existing = _extractPngTextChunks(bytes) ?? const <String, String>{};
   final hasNaiComment = existing.containsKey('Comment');
   final appRecord = jsonEncode(comment);
-  return _encodePngWithText(image, {
-    ...existing,
+  final ours = <String, String>{
     'Title': 'NovelAI generated image',
     'Description': comment['prompt']?.toString() ?? '',
     'Software': 'NovelAI',
     if (!existing.containsKey('Source'))
       'Source': 'NovelAI Diffusion V4.5 4BDE2A90',
     if (hasNaiComment) 'NAIWeaver': appRecord else 'Comment': appRecord,
-  });
+  };
+  final encoded = _encodePngWithText(image, ours);
+  return copyPngTextChunks(bytes, encoded, skipKeywords: ours.keys.toSet());
 }
+
+const Set<String> _pngTextChunkTypes = {'tEXt', 'iTXt', 'zTXt'};
+
+/// Copies every `tEXt` / `iTXt` / `zTXt` chunk of the PNG [from] into the PNG
+/// [to], byte-for-byte (type, data and CRC unchanged), before `to`'s first
+/// `IDAT`. Chunks whose keyword is in [skipKeywords] are left out, so a
+/// caller that wrote its own value for a keyword never ends up with two.
+///
+/// Unlike a decode/encode through package:image, which only understands
+/// Latin-1 `tEXt`, this keeps UTF-8 and compressed text exactly as written.
+/// Returns [to] unchanged when either side is not a PNG or there is nothing
+/// to copy.
+Uint8List copyPngTextChunks(
+  Uint8List from,
+  Uint8List to, {
+  Set<String> skipKeywords = const {},
+}) {
+  if (!isPng(from) || !isPng(to)) return to;
+  final chunks = <Uint8List>[];
+  var offset = 8;
+  while (offset + 12 <= from.length) {
+    final length = _readUint32(from, offset);
+    final type = String.fromCharCodes(from, offset + 4, offset + 8);
+    final end = offset + 12 + length;
+    if (end > from.length) break;
+    if (_pngTextChunkTypes.contains(type)) {
+      final data = Uint8List.sublistView(from, offset + 8, offset + 8 + length);
+      final nul = data.indexOf(0);
+      final keyword = nul < 0 ? null : latin1.decode(data.sublist(0, nul));
+      if (keyword != null && !skipKeywords.contains(keyword)) {
+        chunks.add(Uint8List.sublistView(from, offset, end));
+      }
+    } else if (type == 'IEND') {
+      break;
+    }
+    offset = end;
+  }
+  return _insertRawPngChunks(to, chunks);
+}
+
+int _readUint32(Uint8List b, int o) =>
+    (b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3];
 
 /// Encodes [image] as PNG carrying [text] as text chunks.
 ///
@@ -200,6 +249,8 @@ Map<String, String>? _extractPngTextChunks(Uint8List bytes) {
       _parseTEXtChunk(chunkData, result);
     } else if (type == 'iTXt') {
       _parseITXtChunk(chunkData, result);
+    } else if (type == 'zTXt') {
+      _parseZTXtChunk(chunkData, result);
     } else if (type == 'IEND') {
       break;
     }
@@ -217,6 +268,20 @@ void _parseTEXtChunk(Uint8List data, Map<String, String> result) {
   final keyword = latin1.decode(data.sublist(0, nullIndex));
   final text = latin1.decode(data.sublist(nullIndex + 1));
   result[keyword] = text;
+}
+
+/// Parses a zTXt chunk: keyword \0 compressionMethod(1) zlib(Latin-1 text).
+void _parseZTXtChunk(Uint8List data, Map<String, String> result) {
+  final nullIndex = data.indexOf(0);
+  if (nullIndex < 0 || nullIndex + 2 > data.length) return;
+  final keyword = latin1.decode(data.sublist(0, nullIndex));
+  try {
+    final text = const ZLibDecoder()
+        .decodeBytes(Uint8List.sublistView(data, nullIndex + 2));
+    result[keyword] = latin1.decode(text);
+  } catch (_) {
+    // Skip a chunk that does not decompress.
+  }
 }
 
 /// Parses an iTXt chunk:
@@ -307,14 +372,27 @@ Uint8List? convertToPngPreservingMetadata(Map<String, dynamic> data) {
   final bytes = data['bytes'] as Uint8List;
   final originalBytes = data['originalBytes'] as Uint8List;
 
-  // Try to extract metadata from the original source (supports both tEXt and iTXt)
-  // Falls back to EXIF extraction for non-PNG formats (WebP/JPEG)
-  var textData = _extractPngTextChunks(originalBytes);
-  textData ??= extractMetadata(originalBytes);
-
   // Decode the (possibly-transcoded) bytes
   final image = img.decodeImage(bytes);
   if (image == null) return null;
+
+  // A PNG source keeps its text chunks byte-for-byte (tEXt, iTXt and zTXt
+  // alike), the same as NovelAI wrote them.
+  if (isPng(originalBytes)) {
+    final original = _extractPngTextChunks(originalBytes) ?? const {};
+    final own = image.textData;
+    image.textData = null;
+    final encoded = own == null
+        ? Uint8List.fromList(img.PngEncoder().encode(image))
+        : _encodePngWithText(image, {
+            for (final e in own.entries)
+              if (!original.containsKey(e.key)) e.key: e.value,
+          });
+    return copyPngTextChunks(originalBytes, encoded);
+  }
+
+  // WebP/JPEG sources: NovelAI's record comes from EXIF.
+  final textData = extractMetadata(originalBytes);
 
   // See [injectMetadata]: chunks are written from the image, not the encoder,
   // and non-Latin-1 values (from iTXt sources) need [_encodePngWithText].
@@ -419,6 +497,28 @@ Uint8List _insertPngITxtChunk(Uint8List bytes, String key, String value) {
   // empty language tag \0, empty translated keyword \0.
   chunkData.setRange(keyBytes.length + 5, chunkData.length, valueBytes);
   return _insertPngChunk(bytes, const [0x69, 0x54, 0x58, 0x74], chunkData);
+}
+
+/// Inserts complete chunks (length + type + data + CRC each) before the first
+/// IDAT chunk, in order. Returns [bytes] unchanged if there is none to add or
+/// no IDAT is found.
+Uint8List _insertRawPngChunks(Uint8List bytes, List<Uint8List> chunks) {
+  if (chunks.isEmpty) return bytes;
+  var offset = 8;
+  while (offset + 12 <= bytes.length) {
+    final type = String.fromCharCodes(bytes, offset + 4, offset + 8);
+    if (type == 'IDAT') {
+      final builder = BytesBuilder(copy: false)
+        ..add(Uint8List.sublistView(bytes, 0, offset));
+      for (final c in chunks) {
+        builder.add(c);
+      }
+      builder.add(Uint8List.sublistView(bytes, offset));
+      return builder.takeBytes();
+    }
+    offset += 12 + _readUint32(bytes, offset);
+  }
+  return bytes;
 }
 
 /// Inserts a chunk of [chunkType] / [chunkData] before the first IDAT chunk.
