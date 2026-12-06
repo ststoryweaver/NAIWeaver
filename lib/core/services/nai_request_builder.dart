@@ -53,6 +53,7 @@ Map<String, dynamic> buildNaiGenerateBody({
   String? maskBase64,
   double? img2imgStrength,
   double? img2imgNoise,
+  bool? colorCorrect,
   bool upscaledEnhance = false,
   int? maskBlur,
   List<String>? directorRefImages,
@@ -143,6 +144,17 @@ Map<String, dynamic> buildNaiGenerateBody({
   // which used to be saved verbatim as a corrupt file. Director wins, matching
   // the frontend. V5 has no Vibe Transfer, and its inpainting takes no
   // Precise Reference ("not yet supported" per NovelAI).
+  // Inpaint strength. On V4+ models the top-level `strength` alone does
+  // nothing for infill: NovelAI's site (and the Krita plugin, which mirrors
+  // it) also sends `inpaintImg2ImgStrength`, plus — below 100% — the nested
+  // `img2img` block that the official schema describes as "used by inpaint".
+  // Every model the app offers inpaints through a V4+ wire model (V5 Curated
+  // routes to V4.5 Curated), so this applies to all infill bodies. Plain
+  // img2img keeps its flat strength/noise keys untouched.
+  final inpaintStrength = action == 'infill'
+      ? ((img2imgStrength ?? 1.0) * 100).round() / 100
+      : null;
+
   final sendVibes = caps.vibeTransfer &&
       !sendDirector &&
       vibeTransferImages != null &&
@@ -227,6 +239,12 @@ Map<String, dynamic> buildNaiGenerateBody({
     if (action != 'generate' && maskBase64 != null) 'mask': maskBase64,
     if (action != 'generate' && img2imgStrength != null)
       'strength': img2imgStrength,
+    if (inpaintStrength != null) 'inpaintImg2ImgStrength': inpaintStrength,
+    if (inpaintStrength != null && inpaintStrength < 1)
+      'img2img': {
+        'strength': inpaintStrength,
+        'color_correct': colorCorrect ?? true,
+      },
     if (action == 'img2img' && img2imgNoise != null) 'noise': img2imgNoise,
     if (action == 'img2img') 'extra_noise_seed': seed,
     // Enhance "Max": img2img at the SOURCE size, the server scales the result
