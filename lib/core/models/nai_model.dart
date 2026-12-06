@@ -549,14 +549,21 @@ enum NaiCostKind {
 /// covers img2img and inpaint too. Enhance "Max" is charged regardless and
 /// is not classified here. The exact Anlas price is not modelled (unverified); this only
 /// answers "free / allowance / costs Anlas".
+///
+/// [preciseReferences] and [vibes] count what the request will actually send:
+/// every Precise Reference costs Anlas per image, and so does each vibe past
+/// the first four, on any plan.
 NaiCostKind estimateCostKind({
   required NaiModel model,
   required int width,
   required int height,
   required int steps,
   required NaiSubscription? subscription,
+  int preciseReferences = 0,
+  int vibes = 0,
 }) {
   if (subscription == null) return NaiCostKind.unknown;
+  if (preciseReferences > 0 || vibes > 4) return NaiCostKind.anlas;
   final withinFreeRule = width * height <= 1024 * 1024 && steps <= 28;
   if (!subscription.isOpus || !withinFreeRule) return NaiCostKind.anlas;
   if (model.opusUnlimited) return NaiCostKind.free;

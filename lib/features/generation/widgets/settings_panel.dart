@@ -20,7 +20,9 @@ import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/editable_slider_value.dart';
 import '../../../core/widgets/vision_slider.dart';
 import '../../../core/services/styles.dart';
+import '../../director_ref/providers/director_ref_notifier.dart';
 import '../../gallery/providers/gallery_notifier.dart';
+import '../../vibe_transfer/providers/vibe_transfer_notifier.dart';
 import '../providers/generation_notifier.dart';
 import 'inline_character_editor.dart';
 
@@ -352,6 +354,13 @@ class _ExpandedSettingsContentState extends State<ExpandedSettingsContent> {
   Widget build(BuildContext context) {
     final notifier = context.watch<GenerationNotifier>();
     final state = notifier.state;
+    // Precise References and vibes change the cost chip's answer but live in
+    // their own notifiers; rebuild when the enabled count changes, not on
+    // every strength drag.
+    context.select<DirectorRefNotifier?, int>(
+        (n) => n?.references.where((r) => r.enabled).length ?? 0);
+    context.select<VibeTransferNotifier?, int>(
+        (n) => n?.vibes.where((v) => v.enabled).length ?? 0);
     final mobile = isMobile(context);
     final t = context.t;
     final sectionOrder = context.watch<ThemeNotifier>().sectionOrder;
