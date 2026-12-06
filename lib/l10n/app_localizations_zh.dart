@@ -1995,9 +1995,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get img2imgMaskBlur => '蒙版模糊';
 
   @override
-  String get img2imgColorCorrect => '色彩校正';
-
-  @override
   String get img2imgSourceInfo => '原图信息';
 
   @override

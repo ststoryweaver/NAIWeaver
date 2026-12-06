@@ -701,7 +701,6 @@
   "img2imgStrength": "STRENGTH",
   "img2imgNoise": "NOISE",
   "img2imgMaskBlur": "MASK BLUR",
-  "img2imgColorCorrect": "COLOR CORRECT",
   "img2imgSourceInfo": "SOURCE",
   "img2imgMaskStrokes": "MASK: {count} strokes",
   "@img2imgMaskStrokes": { "placeholders": { "count": { "type": "int" } } },
