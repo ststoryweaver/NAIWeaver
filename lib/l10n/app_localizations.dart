@@ -2584,6 +2584,12 @@ abstract class AppLocalizations {
   /// **'Could not save the reference library: {error}'**
   String refLibrarySaveFailed(String error);
 
+  /// No description provided for @refExportImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Export original image'**
+  String get refExportImage;
+
   /// No description provided for @packTitle.
   ///
   /// In en, this message translates to:

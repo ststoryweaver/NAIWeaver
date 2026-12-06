@@ -9,6 +9,7 @@ import '../../../core/l10n/l10n_extensions.dart';
 import '../../../core/theme/theme_extensions.dart';
 import '../../../core/widgets/vision_slider.dart';
 import '../../../core/utils/app_snackbar.dart';
+import '../../../core/utils/image_export.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../core/services/novel_ai_service.dart';
 import '../models/vibe_transfer.dart';
@@ -542,6 +543,18 @@ class _SavedVibeCard extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Icon(Icons.add_circle_outline,
                   size: 18, color: _vibeGreen),
+            ),
+          ),
+          Tooltip(
+            message: context.l.refExportImage,
+            child: GestureDetector(
+              onTap: () => exportOriginalImage(
+                  context, saved.vibe.originalImageBytes, saved.name),
+              child: Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: Icon(Icons.file_download_outlined,
+                    size: 16, color: t.textDisabled),
+              ),
             ),
           ),
           GestureDetector(

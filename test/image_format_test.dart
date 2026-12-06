@@ -5,6 +5,7 @@ import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:naiweaver/core/services/pack_service.dart';
 import 'package:naiweaver/core/services/presets.dart';
+import 'package:naiweaver/core/utils/image_export.dart';
 import 'package:naiweaver/core/utils/image_format.dart';
 import 'package:naiweaver/features/director_ref/models/director_reference.dart';
 
@@ -98,5 +99,22 @@ void main() {
           .originalImageBytes, jpegHeader);
     });
   });
-}
 
+  group('exportFileBaseName', () {
+    test('keeps non-ASCII names, replaces reserved characters', () {
+      expect(exportFileBaseName('進撃の巨人 / Mikasa'), '進撃の巨人 _ Mikasa');
+      expect(exportFileBaseName('a:b*c?"d"<e>|f'), 'a_b_c__d__e__f');
+    });
+
+    test('drops trailing dots and spaces, falls back when empty', () {
+      expect(exportFileBaseName('name. . '), 'name');
+      expect(exportFileBaseName('   '), 'reference');
+      expect(exportFileBaseName('', fallback: 'vibe'), 'vibe');
+    });
+
+    test('combined with format detection gives the real extension', () {
+      expect(ImageFormat.detect(webpHeader).fileName(exportFileBaseName('x')),
+          'x.webp');
+    });
+  });
+}
