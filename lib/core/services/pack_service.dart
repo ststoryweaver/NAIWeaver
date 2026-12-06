@@ -5,6 +5,7 @@ import '../../features/gallery/models/gallery_album.dart';
 import '../../features/gallery/providers/gallery_notifier.dart';
 import '../../features/generation/models/character_preset.dart';
 import '../theme/app_theme_config.dart';
+import '../utils/image_format.dart';
 import '../utils/image_utils.dart';
 import 'presets.dart';
 import 'reference_library_service.dart';
@@ -134,9 +135,12 @@ class PackService {
           final ref = refs[i] as Map<String, dynamic>;
           if (ref.containsKey('originalImageBytes')) {
             final base64Str = ref['originalImageBytes'] as String;
-            final filename = 'ref_${refIndex}_$i.png';
             try {
               final bytes = base64Decode(base64Str);
+              // Name the file after what the bytes actually are; every
+              // reference used to be written as .png, JPEG/WebP included.
+              final filename =
+                  ImageFormat.detect(bytes).fileName('ref_${refIndex}_$i');
               archive.addFile(ArchiveFile('references/$filename', bytes.length, bytes));
               ref['originalImageBytes'] = '@ref:$filename';
             } catch (_) {
