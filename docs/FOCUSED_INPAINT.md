@@ -91,13 +91,13 @@ no rectangle tool. Where we depart from the site, it says so below.
 | Region | user-drawn rectangle, <= 768^2 | **derived**: bounding box of the mask, grown by the context margin on every side, clamped to the image |
 | Context | 32..96 px *inside* the rectangle | 32..256 px (step 8, default 64) *around* the mask bbox. Same idea, measured from the mask outwards, because there is no user rectangle to measure inwards from |
 | Gen size | `sqrt(1 MP / area)`, sides floored to 64 | same rule (sides 64..2048, area <= 1,048,576). Then the crop is **grown** on its short axis (within the image) to the generation aspect ratio, so the crop is not stretched |
-| Large regions | capped at 768^2 so always upscaled | not capped; a region over 1 MP is generated at ~1 MP (downscaled). The settings hint says so |
-| Mask | 8 px cells, nearest to gen grid | 8 px cells at the output size (any paint in a cell counts), scaled to the gen size, re-quantised to the 8 px grid there |
+| Large regions | capped at 768^2 so always upscaled | not capped; a region over 1 MP is generated at ~1 MP (downscaled), which still keeps the request at Opus-free size |
+| Mask | 8 px cells, nearest to gen grid | 8 px cells at the output size (any paint in a cell counts); a generation-grid cell is masked if any crop pixel under it is, so thin strokes survive a downscale |
 | Request | ordinary infill, `add_original_image: false` | ordinary infill through the existing builder (`add_original_image` stays `true`, the app-wide value; harmless, since only the masked area is kept) |
 | Scaling | pica Lanczos3 | package:image cubic |
 | Composite | mask dilated 32 px + blurred: bleeds ~32 px outside the mask | feather **inside** the mask only (8 px ramp). Every pixel outside the 8 px-quantised mask is byte-identical to the source |
 | Characters | centres remapped into the crop | same, when manual positions are on |
-| Cost | ~1 MP request | estimates use the crop's generation size |
+| Cost | ~1 MP request | the request is the crop's generation size. The img2img screen has no Anlas display today, so there is nothing else to update |
 
 Why feather inward rather than copy the site's outward bleed: the source
 image outside the mask is guaranteed untouched, which is what users expect of
