@@ -1293,6 +1293,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get refTypeCharAndStyle => 'CHAR & STYLE';
 
   @override
+  String get refTypeOutfit => 'OUTFIT';
+
+  @override
+  String get refPreferSameOutfit => 'PREFER SAME OUTFIT';
+
+  @override
+  String get refOutfitV5Only =>
+      'Outfit references are V5 only — kept, but not sent on V4.5.';
+
+  @override
   String get refSaveVibe => 'SAVE VIBE';
 
   @override

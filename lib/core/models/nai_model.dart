@@ -21,6 +21,16 @@ class NaiCaps {
   /// Director / Precise / Character Reference (`director_reference_*`).
   final bool characterReference;
 
+  /// V5-style Precise Reference (NovelAI, 2026-11-24): an Outfit type
+  /// (`costume`) and a "prefer same outfit" caption variant, no Fidelity
+  /// (secondary strength always 0), Strength up to 5.0, and images
+  /// cover-cropped to ~1 MP buckets instead of padded onto three canvases.
+  final bool preciseReferenceV5;
+
+  /// Precise Reference may be sent with an inpaint (`infill`) request.
+  /// NovelAI: "Inpainting with Precise References is not yet supported" on V5.
+  final bool characterReferenceInfill;
+
   /// Variety+ (`skip_cfg_above_sigma`).
   final bool varietyPlus;
 
@@ -61,10 +71,15 @@ class NaiCaps {
   /// Maximum number of character prompts per generation.
   final int maxCharacters;
 
+  /// Upper bound of the Precise Reference Strength slider.
+  double get referenceStrengthMax => preciseReferenceV5 ? 5.0 : 1.0;
+
   const NaiCaps({
     required this.vibeTransfer,
     required this.encodedVibes,
     required this.characterReference,
+    required this.preciseReferenceV5,
+    required this.characterReferenceInfill,
     required this.varietyPlus,
     required this.noiseSchedule,
     required this.cfgRescale,
@@ -85,6 +100,8 @@ class NaiCaps {
     vibeTransfer: true,
     encodedVibes: true,
     characterReference: true,
+    preciseReferenceV5: false,
+    characterReferenceInfill: true,
     varietyPlus: true,
     noiseSchedule: true,
     cfgRescale: true,
@@ -100,11 +117,14 @@ class NaiCaps {
     maxCharacters: 6,
   );
 
-  /// NovelAI Diffusion V5 (Full / Curated) — launch-day table.
+  /// NovelAI Diffusion V5 (Full / Curated) — launch-day table, plus Precise
+  /// Reference (enabled by NovelAI on 2026-11-24).
   static const v5 = NaiCaps(
     vibeTransfer: false,
     encodedVibes: false,
-    characterReference: false,
+    characterReference: true,
+    preciseReferenceV5: true,
+    characterReferenceInfill: false,
     varietyPlus: false,
     noiseSchedule: false,
     cfgRescale: true,

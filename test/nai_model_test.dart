@@ -65,7 +65,11 @@ void main() {
       final c = NaiModel.v5Full.caps;
       expect(c.vibeTransfer, isFalse);
       expect(c.encodedVibes, isFalse);
-      expect(c.characterReference, isFalse);
+      // Precise Reference arrived on V5 on 2026-11-24, V5-shaped.
+      expect(c.characterReference, isTrue);
+      expect(c.preciseReferenceV5, isTrue);
+      expect(c.characterReferenceInfill, isFalse);
+      expect(c.referenceStrengthMax, 5.0);
       expect(c.varietyPlus, isFalse);
       expect(c.noiseSchedule, isFalse);
       expect(c.cfgRescale, isTrue);

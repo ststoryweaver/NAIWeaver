@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import '../../../core/models/nai_model.dart';
 import '../../../core/services/preferences_service.dart';
 import '../models/director_reference.dart';
 import '../services/reference_image_processor.dart';
@@ -33,12 +34,12 @@ class DirectorRefNotifier extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final (processedBytes, base64) =
-          await ReferenceImageProcessor.processImage(imageBytes);
+      final (v45, v5) = await ReferenceImageProcessor.processBoth(imageBytes);
       final ref = DirectorReference(
         id: 'ref_${_idCounter++}',
         originalImageBytes: imageBytes,
-        processedBase64: base64,
+        processedBase64: v45,
+        processedV5Base64: v5,
         strength: _defaultStrength,
         fidelity: _defaultFidelity,
       );
@@ -51,6 +52,22 @@ class DirectorRefNotifier extends ChangeNotifier {
     }
   }
 
+  /// Adds a saved library reference with its stored settings (type,
+  /// strength, fidelity, outfit preference). The last-applied defaults follow
+  /// it, as if the user had set them by hand.
+  Future<void> addSavedReference(DirectorReference saved) async {
+    final before = _references.length;
+    await addReference(saved.originalImageBytes);
+    if (_references.length == before) return; // processing failed
+    final id = _references.last.id;
+    updateType(id, saved.type);
+    updateStrength(id, saved.strength);
+    updateFidelity(id, saved.fidelity);
+    if (saved.preferSameOutfit != null) {
+      updatePreferSameOutfit(id, saved.preferSameOutfit!);
+    }
+  }
+
   void removeReference(String id) {
     _references = _references.where((r) => r.id != id).toList();
     notifyListeners();
@@ -58,7 +75,20 @@ class DirectorRefNotifier extends ChangeNotifier {
 
   void updateType(String id, DirectorReferenceType type) {
     _references = _references.map((r) {
-      if (r.id == id) return r.copyWith(type: type);
+      // A new type starts from its own "Prefer same outfit" default.
+      if (r.id == id) {
+        return r.type == type
+            ? r
+            : r.copyWith(type: type, clearPreferSameOutfit: true);
+      }
+      return r;
+    }).toList();
+    notifyListeners();
+  }
+
+  void updatePreferSameOutfit(String id, bool prefer) {
+    _references = _references.map((r) {
+      if (r.id == id) return r.copyWith(preferSameOutfit: prefer);
       return r;
     }).toList();
     notifyListeners();
@@ -103,12 +133,21 @@ class DirectorRefNotifier extends ChangeNotifier {
     try {
       final processed = <DirectorReference>[];
       for (final ref in refs) {
-        if (ref.processedBase64.isNotEmpty) {
+        if (ref.processedBase64.isNotEmpty &&
+            ref.processedV5Base64.isNotEmpty) {
           processed.add(ref);
         } else {
-          final (_, base64) =
-              await ReferenceImageProcessor.processImage(ref.originalImageBytes);
-          processed.add(ref.copyWith(processedBase64: base64));
+          // One undecodable image must not drop the whole set: keep the
+          // reference with whatever it already had.
+          try {
+            final (v45, v5) = await ReferenceImageProcessor.processBoth(
+                ref.originalImageBytes);
+            processed.add(
+                ref.copyWith(processedBase64: v45, processedV5Base64: v5));
+          } catch (e) {
+            debugPrint('DirectorRefNotifier: Failed to process ${ref.id}: $e');
+            processed.add(ref);
+          }
         }
       }
       _references = processed;
@@ -126,10 +165,23 @@ class DirectorRefNotifier extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Assembles the 5 parallel arrays for API injection.
-  /// Returns null if no references are set.
-  DirectorRefPayload? buildPayload() {
-    final active = _references.where((r) => r.enabled).toList();
+  /// True when at least one enabled reference would be sent to a model with
+  /// [caps] (default: V4.5 shape). Cheap; used by UI gates.
+  bool hasActiveFor([NaiCaps caps = NaiCaps.v45]) => _references.any((r) =>
+      r.enabled && r.isSendable(v5: caps.preciseReferenceV5));
+
+  /// Assembles the 5 parallel arrays for API injection, shaped for the model
+  /// that will receive the request body ([caps], default V4.5).
+  /// Returns null if no reference applies.
+  ///
+  /// V4.5: padded canvas image, plain captions (Outfit skipped), Fidelity →
+  /// `secondary = 1 - fidelity`, Strength clamped to 1.
+  /// V5: bucketed image, outfit-aware captions, `secondary = 0`, Strength up
+  /// to 5.
+  DirectorRefPayload? buildPayload([NaiCaps caps = NaiCaps.v45]) {
+    final v5 = caps.preciseReferenceV5;
+    final active =
+        _references.where((r) => r.enabled && r.isSendable(v5: v5)).toList();
     if (active.isEmpty) return null;
 
     final images = <String>[];
@@ -139,20 +191,24 @@ class DirectorRefNotifier extends ChangeNotifier {
     final infoExtracted = <double>[];
 
     for (final ref in active) {
-      images.add(ref.processedBase64);
+      final image = v5 ? ref.processedV5Base64 : ref.processedBase64;
+      if (image.isEmpty) continue; // still processing
+      images.add(image);
       descriptions.add({
         'caption': {
-          'base_caption': ref.type.apiCaption,
+          'base_caption': ref.captionFor(v5: v5),
           'char_captions': [],
         },
         'legacy_uc': false,
       });
-      strengths.add(ref.strength);
-      // Fidelity inversion: API value = 1.0 - UI fidelity
-      secondaryStrengths.add(1.0 - ref.fidelity);
+      strengths.add(ref.strength.clamp(0.0, caps.referenceStrengthMax));
+      // V4.5 Fidelity inversion: API value = 1.0 - UI fidelity. V5 has no
+      // Fidelity and the web client always sends 0.
+      secondaryStrengths.add(v5 ? 0.0 : 1.0 - ref.fidelity);
       infoExtracted.add(1.0);
     }
 
+    if (images.isEmpty) return null;
     return DirectorRefPayload(
       images: images,
       descriptions: descriptions,

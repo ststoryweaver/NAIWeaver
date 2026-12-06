@@ -134,13 +134,15 @@ Map<String, dynamic> buildNaiGenerateBody({
   final effectiveSampler = sampler == 'ddim' ? 'k_euler_ancestral' : sampler;
 
   final sendDirector = caps.characterReference &&
+      (action != 'infill' || caps.characterReferenceInfill) &&
       directorRefImages != null &&
       directorRefImages.isNotEmpty;
   // Vibe Transfer and Precise/Character Reference are mutually exclusive:
   // NovelAI's own UI hides Vibe once a Director reference is set, and sending
   // both produces a ZIP whose image entry is empty or truncated (issue #24) —
   // which used to be saved verbatim as a corrupt file. Director wins, matching
-  // the frontend. On V5 both caps are false, so neither array is sent anyway.
+  // the frontend. V5 has no Vibe Transfer, and its inpainting takes no
+  // Precise Reference ("not yet supported" per NovelAI).
   final sendVibes = caps.vibeTransfer &&
       !sendDirector &&
       vibeTransferImages != null &&

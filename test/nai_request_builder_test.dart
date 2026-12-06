@@ -365,7 +365,7 @@ void main() {
       expect(p['cfg_rescale'], 0);
     });
 
-    test('vibe + director arrays are NOT sent on V5', () {
+    test('vibes are NOT sent on V5; Precise Reference is (2026-11-24)', () {
       final p = _params(buildNaiGenerateBody(
         model: NaiModel.v5Curated,
         prompt: 'x',
@@ -376,12 +376,33 @@ void main() {
         vibeTransferStrengths: [0.6],
         vibeTransferInfoExtracted: [1.0],
         directorRefImages: ['REF'],
-        directorRefStrengths: [1.0],
+        directorRefStrengths: [2.5],
       ));
       for (final k in p.keys) {
         expect(k.startsWith('reference_'), isFalse, reason: k);
-        expect(k.startsWith('director_'), isFalse, reason: k);
       }
+      expect(p['director_reference_images'], ['REF']);
+      expect(p['director_reference_strength_values'], [2.5]);
+    });
+
+    test('V5 Full inpainting drops Precise Reference; V5 Curated (routed '
+        'to V4.5 Curated inpaint) keeps it', () {
+      Map<String, dynamic> infill(NaiModel m) => _params(buildNaiGenerateBody(
+            model: m,
+            prompt: 'x',
+            width: 64,
+            height: 64,
+            seed: 1,
+            action: 'infill',
+            sourceImageBase64: 'S',
+            maskBase64: 'M',
+            directorRefImages: ['REF'],
+            directorRefStrengths: [1.0],
+          ));
+      expect(infill(NaiModel.v5Full).containsKey('director_reference_images'),
+          isFalse);
+      expect(infill(NaiModel.v5Curated)['director_reference_images'], ['REF']);
+      expect(infill(NaiModel.v45Full)['director_reference_images'], ['REF']);
     });
 
     test('raw 3-dp character centers, 32-character cap', () {

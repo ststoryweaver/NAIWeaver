@@ -1263,6 +1263,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get refTypeCharAndStyle => 'キャラ&スタイル';
 
   @override
+  String get refTypeOutfit => '衣装';
+
+  @override
+  String get refPreferSameOutfit => '同じ衣装を優先';
+
+  @override
+  String get refOutfitV5Only => '衣装参照はV5専用です。保持されますが、V4.5では送信されません。';
+
+  @override
   String get refSaveVibe => 'バイブを保存';
 
   @override

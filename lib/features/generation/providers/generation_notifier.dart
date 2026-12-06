@@ -1224,11 +1224,12 @@ class GenerationNotifier extends ChangeNotifier {
       }
       final fullNegativePrompt = styleNegativeContent != null ? "$baseNegative, $styleNegativeContent" : baseNegative;
 
-      // V5 (launch) has neither Character Reference nor Vibe Transfer; the
-      // data is kept but not sent (the request builder drops it too).
+      // V5 has Precise Reference (V5-shaped) but no Vibe Transfer; data a
+      // model cannot take is kept but not sent (the builder drops it too).
       final caps = _state.model.caps;
-      final dirPayload =
-          caps.characterReference ? _directorRefNotifier?.buildPayload() : null;
+      final dirPayload = caps.characterReference
+          ? _directorRefNotifier?.buildPayload(caps)
+          : null;
       final vibePayload =
           caps.vibeTransfer ? _vibeTransferNotifier?.buildPayload() : null;
 
@@ -1865,9 +1866,15 @@ class GenerationNotifier extends ChangeNotifier {
           : (int.tryParse(seedController.text) ?? math.Random().nextInt(4294967295));
       if (_state.randomizeSeed) seedController.text = seed.toString();
 
-      final caps = _state.model.caps;
-      final dirPayload =
-          caps.characterReference ? _directorRefNotifier?.buildPayload() : null;
+      // Shape references for the model that actually receives the body: V5
+      // Curated inpainting is routed to V4.5 Curated, and V5 Full inpainting
+      // does not take Precise Reference at all.
+      final action = request.maskBase64 != null ? 'infill' : 'img2img';
+      final caps = _state.model.bodyModelFor(action).caps;
+      final dirPayload = caps.characterReference &&
+              (action != 'infill' || caps.characterReferenceInfill)
+          ? _directorRefNotifier?.buildPayload(caps)
+          : null;
       final vibePayload =
           caps.vibeTransfer ? _vibeTransferNotifier?.buildPayload() : null;
 
@@ -1880,7 +1887,7 @@ class GenerationNotifier extends ChangeNotifier {
         steps: request.steps,
         sampler: request.sampler,
         seed: seed,
-        action: request.maskBase64 != null ? 'infill' : 'img2img',
+        action: action,
         sourceImageBase64: request.sourceImageBase64,
         maskBase64: request.maskBase64,
         img2imgStrength: request.strength,
