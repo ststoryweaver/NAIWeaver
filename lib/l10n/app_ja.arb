@@ -1149,6 +1149,10 @@
   "img2imgLeaveConfirm": "破棄",
   "img2imgCharacters": "キャラクター",
   "img2imgCharactersShared": "メインページと共通です。ここでの変更はメインページにも反映され、これらのキャラクターはすべてのimg2img・インペイントのリクエストに送信されます。",
+  "img2imgShowSource": "ソースを表示 — タップで切替、長押しで一時表示（デスクトップ: Spaceキー長押し）",
+  "img2imgCompareSlider": "比較スライダー",
+  "img2imgExitCompareSlider": "比較スライダーを閉じる",
+  "img2imgResetZoom": "ズームをリセット（ダブルタップでも可）",
 
   "duplicateImageWarning": "前回と同一の画像が生成されました — シードを変更するか、バイブ/リファレンスを確認してください",
   "duplicateImageRandomize": "ランダム化",

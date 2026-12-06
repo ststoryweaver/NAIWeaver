@@ -3456,6 +3456,19 @@ class AppLocalizationsJa extends AppLocalizations {
       'メインページと共通です。ここでの変更はメインページにも反映され、これらのキャラクターはすべてのimg2img・インペイントのリクエストに送信されます。';
 
   @override
+  String get img2imgShowSource =>
+      'ソースを表示 — タップで切替、長押しで一時表示（デスクトップ: Spaceキー長押し）';
+
+  @override
+  String get img2imgCompareSlider => '比較スライダー';
+
+  @override
+  String get img2imgExitCompareSlider => '比較スライダーを閉じる';
+
+  @override
+  String get img2imgResetZoom => 'ズームをリセット（ダブルタップでも可）';
+
+  @override
   String get duplicateImageWarning =>
       '前回と同一の画像が生成されました — シードを変更するか、バイブ/リファレンスを確認してください';
 
