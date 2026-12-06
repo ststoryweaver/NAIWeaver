@@ -638,6 +638,7 @@
   "img2imgStrength": "強度",
   "img2imgNoise": "ノイズ",
   "img2imgMaskBlur": "マスクブラー",
+  "img2imgColorCorrect": "色補正",
   "img2imgSourceInfo": "ソース",
   "img2imgMaskStrokes": "マスク: {count}ストローク",
   "img2imgNoMask": "マスクなし（全体IMG2IMG）",

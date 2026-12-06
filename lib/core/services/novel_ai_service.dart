@@ -218,6 +218,7 @@ class NovelAIService {
     String? maskBase64,
     double? img2imgStrength,
     double? img2imgNoise,
+    bool? img2imgColorCorrect,
     bool upscaledEnhance = false,
     int? maskBlur,
     List<String>? directorRefImages,

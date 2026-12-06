@@ -132,6 +132,24 @@ class _Img2ImgSettingsPanelState extends State<Img2ImgSettingsPanel> {
 
             const SizedBox(height: 12),
 
+            // Color correct toggle
+            Row(
+              children: [
+                Text(l.img2imgColorCorrect, style: _labelStyle(t)),
+                const Spacer(),
+                Switch(
+                  value: settings.colorCorrect,
+                  onChanged: notifier.setColorCorrect,
+                  activeThumbColor: t.textPrimary,
+                  activeTrackColor: t.textDisabled,
+                  inactiveThumbColor: t.textDisabled,
+                  inactiveTrackColor: t.textMinimal,
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 8),
+
             // Import prompt toggle
             StatefulBuilder(
               builder: (context, setLocalState) {

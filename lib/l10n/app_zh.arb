@@ -696,6 +696,7 @@
   "img2imgStrength": "强度",
   "img2imgNoise": "噪声",
   "img2imgMaskBlur": "蒙版模糊",
+  "img2imgColorCorrect": "色彩校正",
   "img2imgSourceInfo": "原图信息",
   "img2imgMaskStrokes": "蒙版：{count} 笔",
   "@img2imgMaskStrokes": { "placeholders": { "count": { "type": "int" } } },

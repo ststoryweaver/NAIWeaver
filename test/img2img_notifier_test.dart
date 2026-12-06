@@ -20,7 +20,7 @@ void _stroke(Img2ImgNotifier n, double x) {
 }
 
 void main() {
-  test('presets saved before Color Correct was removed still load', () {
+  test('presets round-trip the Color Correct flag', () {
     const legacy =
         '[{"name":"old","strength":0.6,"noise":0.1,"colorCorrect":false,'
         '"maskBlur":4}]';
@@ -29,9 +29,23 @@ void main() {
     expect(presets.single.name, 'old');
     expect(presets.single.strength, 0.6);
     expect(presets.single.noise, 0.1);
+    expect(presets.single.colorCorrect, isFalse);
     expect(presets.single.maskBlur, 4);
-    // The dead flag is no longer written back out.
-    expect(Img2ImgPreset.listToJson(presets), isNot(contains('colorCorrect')));
+    final again = Img2ImgPreset.listFromJson(Img2ImgPreset.listToJson(presets));
+    expect(again.single.colorCorrect, isFalse);
+    // Presets written before the field existed default to on.
+    expect(
+      Img2ImgPreset.listFromJson('[{"name":"x"}]').single.colorCorrect,
+      isTrue,
+    );
+  });
+
+  test('setColorCorrect updates the session settings', () async {
+    final n = await _session();
+    addTearDown(n.dispose);
+    expect(n.session!.settings.colorCorrect, isTrue);
+    n.setColorCorrect(false);
+    expect(n.session!.settings.colorCorrect, isFalse);
   });
 
   group('mask undo history', () {

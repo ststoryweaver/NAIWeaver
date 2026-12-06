@@ -96,6 +96,7 @@ void main() {
           maskBase64: mask,
           strength: 0.7,
           noise: 0,
+          colorCorrect: true,
           maskBlur: 0,
           characters: [
             NaiCharacter(

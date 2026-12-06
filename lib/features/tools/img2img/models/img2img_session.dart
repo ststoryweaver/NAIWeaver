@@ -23,22 +23,26 @@ class MaskStroke {
 class Img2ImgSettings {
   final double strength;
   final double noise;
+  final bool colorCorrect;
   final int maskBlur;
 
   const Img2ImgSettings({
     this.strength = 1.0,
     this.noise = 0.0,
+    this.colorCorrect = true,
     this.maskBlur = 0,
   });
 
   Img2ImgSettings copyWith({
     double? strength,
     double? noise,
+    bool? colorCorrect,
     int? maskBlur,
   }) {
     return Img2ImgSettings(
       strength: strength ?? this.strength,
       noise: noise ?? this.noise,
+      colorCorrect: colorCorrect ?? this.colorCorrect,
       maskBlur: maskBlur ?? this.maskBlur,
     );
   }
