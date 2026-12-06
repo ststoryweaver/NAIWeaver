@@ -37,6 +37,7 @@ import '../models/nai_character.dart';
 import '../models/cascade_generation_result.dart';
 import '../models/character_preset.dart';
 import '../../tools/cascade/services/cascade_stitching_service.dart';
+import '../../tools/img2img/services/focused_inpaint_service.dart';
 import '../../tools/img2img/services/img2img_request_builder.dart';
 import '../../director_ref/providers/director_ref_notifier.dart';
 import '../../vibe_transfer/providers/vibe_transfer_notifier.dart';
@@ -1928,8 +1929,17 @@ class GenerationNotifier extends ChangeNotifier {
       );
 
       Uint8List finalBytes = result.imageBytes;
+      var metadata = result.metadata;
 
-      _lastMetadata = result.metadata;
+      // Focused inpaint generated a crop: paste its masked area back into
+      // the full image before anything is shown or saved.
+      final focus = request.focusedInpaint;
+      if (focus != null) {
+        finalBytes = await FocusedInpaint.composite(focus, finalBytes);
+        metadata = {...metadata, 'focused_inpaint': focus.toMetadata()};
+      }
+
+      _lastMetadata = metadata;
       _imageSaved = false;
       _lastSavedBasename = null;
       _state = _state.copyWith(generatedImage: finalBytes);
@@ -1949,7 +1959,7 @@ class GenerationNotifier extends ChangeNotifier {
             debugPrint("Source image save error: $e");
           }
         }
-        final savedFile = await _saveToDisk(finalBytes, result.metadata, timestamp: timestamp);
+        final savedFile = await _saveToDisk(finalBytes, metadata, timestamp: timestamp);
         if (savedFile != null) {
           _galleryNotifier?.addFile(savedFile, DateTime.now());
           _imageSaved = true;
