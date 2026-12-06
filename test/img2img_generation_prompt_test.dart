@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,6 +17,8 @@ import 'package:naiweaver/features/generation/models/nai_character.dart';
 import 'package:naiweaver/features/generation/providers/generation_notifier.dart';
 import 'package:naiweaver/features/tools/img2img/models/img2img_session.dart';
 import 'package:naiweaver/features/tools/img2img/services/img2img_request_builder.dart';
+import 'package:naiweaver/features/vibe_transfer/models/vibe_transfer.dart';
+import 'package:naiweaver/features/vibe_transfer/providers/vibe_transfer_notifier.dart';
 
 /// Records the named arguments of the last generateImage call.
 class _Service implements NovelAIService {
@@ -37,6 +40,29 @@ class _Service implements NovelAIService {
       );
     }
     return super.noSuchMethod(invocation);
+  }
+}
+
+/// Captures the generate-image body and fails every request locally, so no
+/// network call is ever made.
+class _CaptureBody extends Interceptor {
+  final ready = Completer<void>();
+  Map<String, dynamic>? body;
+
+  @override
+  void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
+    // The first subscription fetch marks the notifier's initial load done.
+    if (options.path.endsWith('/user/subscription') && !ready.isCompleted) {
+      ready.complete();
+    }
+    if (options.path.endsWith('/ai/generate-image')) {
+      body = options.data as Map<String, dynamic>;
+    }
+    handler.reject(DioException(
+      requestOptions: options,
+      type: DioExceptionType.cancel,
+      error: 'captured',
+    ));
   }
 }
 
@@ -169,5 +195,88 @@ void main() {
     );
     expect(request.negativePrompt, 'b');
     expect(request.styleNegative, 'c');
+  });
+
+  test('a V5 Curated inpaint never sends vibes (its body is V4.5 Curated)',
+      () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
+    final prefs = PreferencesService(
+      await SharedPreferences.getInstance(),
+      const FlutterSecureStorage(),
+    );
+    await prefs.setAutoSaveImages(false);
+    final directory = await Directory.systemTemp.createTemp(
+      'naiweaver_i2i_vibes_',
+    );
+    addTearDown(() async {
+      expect(p.basename(directory.path), startsWith('naiweaver_i2i_vibes_'));
+      await directory.delete(recursive: true);
+    });
+
+    final capture = _CaptureBody();
+    final service = NovelAIService(
+      'test-token',
+      dio: Dio()..interceptors.add(capture),
+    );
+    final notifier = GenerationNotifier(
+      preferences: prefs,
+      tagService: TagService(filePath: p.join(directory.path, 'tags.json')),
+      wildcardService:
+          WildcardService(wildcardDir: p.join(directory.path, 'wildcards')),
+      outputDir: p.join(directory.path, 'output'),
+      presetsFilePath: p.join(directory.path, 'presets.json'),
+      stylesFilePath: p.join(directory.path, 'styles.json'),
+      serviceFactory: (_) => service,
+    );
+    addTearDown(notifier.dispose);
+    await capture.ready.future;
+    final vibes = VibeTransferNotifier();
+    addTearDown(vibes.dispose);
+    notifier.updateVibeTransferNotifier(vibes);
+    vibes.setVibes([
+      VibeTransfer(
+        id: 'v1',
+        originalImageBytes: Uint8List(0),
+        processedPreview: Uint8List(0),
+        vibeVectorBase64: 'VIBE',
+      ),
+    ]);
+
+    Future<Map<String, dynamic>> inpaint(NaiModel model) async {
+      notifier.updateSettings(model: model);
+      capture.body = null;
+      await notifier.generateImg2Img(
+        Img2ImgRequest(
+          prompt: 'x',
+          negativePrompt: '',
+          width: 64,
+          height: 64,
+          scale: 5,
+          steps: 28,
+          sampler: 'k_euler_ancestral',
+          sourceImageBase64: 'c3Jj',
+          maskBase64: 'bWFzaw==',
+          strength: 0.5,
+          noise: 0,
+          colorCorrect: true,
+          maskBlur: 0,
+        ),
+      );
+      expect(capture.body, isNotNull, reason: model.id);
+      return capture.body!['parameters'] as Map<String, dynamic>;
+    }
+
+    final v5 = await inpaint(NaiModel.v5Curated);
+    expect(capture.body!['model'], NaiModel.v45Curated.inpaintingId);
+    expect(v5.containsKey('reference_image_multiple'), isFalse);
+    expect(v5.containsKey('reference_strength_multiple'), isFalse);
+    expect(v5.containsKey('reference_information_extracted_multiple'), isFalse);
+
+    // Control: the same vibe on V4.5 Curated still goes out.
+    final v45 = await inpaint(NaiModel.v45Curated);
+    expect(v45['reference_image_multiple'], ['VIBE']);
   });
 }

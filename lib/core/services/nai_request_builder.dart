@@ -155,7 +155,11 @@ Map<String, dynamic> buildNaiGenerateBody({
       ? ((img2imgStrength ?? 1.0) * 100).round() / 100
       : null;
 
-  final sendVibes = caps.vibeTransfer &&
+  // Vibes need the selected model's capability too, not just the body
+  // model's: V5 Curated inpaints through V4.5 Curated, which takes vibes, but
+  // V5 never sends them. For V4.5 the two caps are the same model.
+  final sendVibes = model.caps.vibeTransfer &&
+      caps.vibeTransfer &&
       !sendDirector &&
       vibeTransferImages != null &&
       vibeTransferImages.isNotEmpty;
