@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:naiweaver/core/services/kv_store.dart';
+import 'package:naiweaver/core/services/kv_store_io.dart' as io_backend;
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -87,6 +88,37 @@ void main() {
         path: p.join(tmp.path, 'never_existed.json'),
         prefsKey: 'k',
       );
+    });
+    test('overlapping writes leave one complete value and no temp files',
+        () async {
+      final path = p.join(tmp.path, 'race.json');
+      final a = 'a' * 200000;
+      final b = 'b' * 200000;
+      await Future.wait([
+        KvStore.writeString(path: path, prefsKey: 'k', value: a),
+        KvStore.writeString(path: path, prefsKey: 'k', value: b),
+      ]);
+      final read = await File(path).readAsString();
+      expect(read == a || read == b, isTrue);
+      final leftovers = tmp
+          .listSync()
+          .where((e) => e.path.endsWith('.tmp'))
+          .toList();
+      expect(leftovers, isEmpty);
+    });
+
+    test('a failed write keeps the previous file intact', () async {
+      final path = p.join(tmp.path, 'keep.json');
+      await KvStore.writeString(path: path, prefsKey: 'k', value: 'original');
+      await expectLater(
+        io_backend.writeFileAtomic(path, (f) async {
+          await f.writeAsString('partial');
+          throw const FileSystemException('disk full');
+        }),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(await File(path).readAsString(), 'original');
+      expect(tmp.listSync().where((e) => e.path.endsWith('.tmp')), isEmpty);
     });
   });
 }
