@@ -2452,6 +2452,24 @@ abstract class AppLocalizations {
   /// **'CHAR & STYLE'**
   String get refTypeCharAndStyle;
 
+  /// No description provided for @refTypeOutfit.
+  ///
+  /// In en, this message translates to:
+  /// **'OUTFIT'**
+  String get refTypeOutfit;
+
+  /// No description provided for @refPreferSameOutfit.
+  ///
+  /// In en, this message translates to:
+  /// **'PREFER SAME OUTFIT'**
+  String get refPreferSameOutfit;
+
+  /// No description provided for @refOutfitV5Only.
+  ///
+  /// In en, this message translates to:
+  /// **'Outfit references are V5 only — kept, but not sent on V4.5.'**
+  String get refOutfitV5Only;
+
   /// No description provided for @refSaveVibe.
   ///
   /// In en, this message translates to:

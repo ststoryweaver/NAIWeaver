@@ -1259,6 +1259,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get refTypeCharAndStyle => '角色+风格';
 
   @override
+  String get refTypeOutfit => '服装';
+
+  @override
+  String get refPreferSameOutfit => '优先相同服装';
+
+  @override
+  String get refOutfitV5Only => '服装参考仅适用于 V5——已保留，但在 V4.5 上不会发送。';
+
+  @override
   String get refSaveVibe => '保存氛围';
 
   @override

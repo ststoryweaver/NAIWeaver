@@ -38,6 +38,17 @@ class ModelGate extends StatelessWidget {
       '$feature is not available on ${model.label} yet — kept, but not sent. '
       'Switch to V4.5 to use it.';
 
+  /// Capabilities of the active model, or V4.5's when no
+  /// [GenerationNotifier] is in scope. Reads without subscribing.
+  static NaiCaps activeCaps(BuildContext context) {
+    try {
+      return context.read<GenerationNotifier?>()?.state.model.caps ??
+          NaiCaps.v45;
+    } catch (_) {
+      return NaiCaps.v45;
+    }
+  }
+
   /// Shown when Vibe Transfer is suppressed by an active Character/Precise
   /// Reference rather than by the model (issue #24).
   static const String vibeConflictReason =
@@ -49,7 +60,7 @@ class ModelGate extends StatelessWidget {
   /// drop any vibes. False when no [DirectorRefNotifier] is in scope.
   static bool vibeBlockedByDirector(BuildContext context) =>
       context.select<DirectorRefNotifier?, bool>(
-        (d) => d != null && d.buildPayload() != null,
+        (d) => d != null && d.hasActiveFor(),
       );
 
   @override

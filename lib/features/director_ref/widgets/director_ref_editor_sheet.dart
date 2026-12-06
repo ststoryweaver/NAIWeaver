@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/l10n/l10n_extensions.dart';
+import '../../../core/models/nai_model.dart';
 import '../../../core/theme/theme_extensions.dart';
 import '../../../core/widgets/editable_slider_value.dart';
 import '../../../core/widgets/enabled_toggle.dart';
@@ -15,6 +16,8 @@ String _localizedRefType(BuildContext context, DirectorReferenceType type) {
       return l.refTypeStyle;
     case DirectorReferenceType.characterAndStyle:
       return l.refTypeCharAndStyle;
+    case DirectorReferenceType.outfit:
+      return l.refTypeOutfit;
   }
 }
 
@@ -23,8 +26,13 @@ class DirectorRefEditorSheet extends StatefulWidget {
   final Function(DirectorReferenceType) onTypeChanged;
   final Function(double) onStrengthChanged;
   final Function(double) onFidelityChanged;
+  final ValueChanged<bool>? onPreferSameOutfitChanged;
   final VoidCallback onToggleEnabled;
   final VoidCallback onRemove;
+
+  /// Active model's capabilities: V5 shows the Outfit type and "Prefer same
+  /// outfit", lets Strength run to 5 and hides Fidelity (V5 has none).
+  final NaiCaps caps;
 
   const DirectorRefEditorSheet({
     super.key,
@@ -32,6 +40,8 @@ class DirectorRefEditorSheet extends StatefulWidget {
     required this.onTypeChanged,
     required this.onStrengthChanged,
     required this.onFidelityChanged,
+    this.onPreferSameOutfitChanged,
+    this.caps = NaiCaps.v45,
     required this.onToggleEnabled,
     required this.onRemove,
   });
@@ -44,6 +54,7 @@ class _DirectorRefEditorSheetState extends State<DirectorRefEditorSheet> {
   late DirectorReferenceType _type;
   late double _strength;
   late double _fidelity;
+  late bool? _preferSameOutfit;
   late bool _enabled;
 
   @override
@@ -52,6 +63,7 @@ class _DirectorRefEditorSheetState extends State<DirectorRefEditorSheet> {
     _type = widget.reference.type;
     _strength = widget.reference.strength;
     _fidelity = widget.reference.fidelity;
+    _preferSameOutfit = widget.reference.preferSameOutfit;
     _enabled = widget.reference.enabled;
   }
 
@@ -64,12 +76,21 @@ class _DirectorRefEditorSheetState extends State<DirectorRefEditorSheet> {
         return t.accentRefStyle;
       case DirectorReferenceType.characterAndStyle:
         return t.accentRefCharStyle;
+      case DirectorReferenceType.outfit:
+        return t.accentSuccess;
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final t = context.t;
+    final v5 = widget.caps.preciseReferenceV5;
+    // Outfit is V5 only, but a reference already set to it stays selectable
+    // (and visibly unsent) on V4.5 rather than silently changing type.
+    final types = DirectorReferenceType.values
+        .where((ty) => v5 || !ty.isV5Only || ty == _type)
+        .toList();
+    final prefer = _preferSameOutfit ?? _type.defaultPreferSameOutfit;
     return Container(
       color: t.surfaceMid,
       padding: EdgeInsets.only(
@@ -156,7 +177,7 @@ class _DirectorRefEditorSheetState extends State<DirectorRefEditorSheet> {
             ),
             const SizedBox(height: 8),
             Row(
-              children: DirectorReferenceType.values.map((refType) {
+              children: types.map((refType) {
                 final isSelected = _type == refType;
                 final color = _colorForType(context, refType);
                 return Expanded(
@@ -164,7 +185,10 @@ class _DirectorRefEditorSheetState extends State<DirectorRefEditorSheet> {
                     padding: const EdgeInsets.symmetric(horizontal: 2),
                     child: GestureDetector(
                       onTap: () {
-                        setState(() => _type = refType);
+                        setState(() {
+                          if (_type != refType) _preferSameOutfit = null;
+                          _type = refType;
+                        });
                         widget.onTypeChanged(refType);
                       },
                       child: Container(
@@ -194,12 +218,47 @@ class _DirectorRefEditorSheetState extends State<DirectorRefEditorSheet> {
                 );
               }).toList(),
             ),
+            if (!v5 && _type.isV5Only) ...[
+              const SizedBox(height: 8),
+              Text(
+                context.l.refOutfitV5Only,
+                style: TextStyle(
+                    fontSize: t.fontSize(9), color: t.accentDanger),
+              ),
+            ],
+            if (v5 && _type.hasOutfitPreference) ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      context.l.refPreferSameOutfit,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: t.fontSize(9),
+                        letterSpacing: 2,
+                        color: t.textDisabled,
+                      ),
+                    ),
+                  ),
+                  Switch(
+                    value: prefer,
+                    activeThumbColor: _colorForType(context, _type),
+                    onChanged: (v) {
+                      setState(() => _preferSameOutfit = v);
+                      widget.onPreferSameOutfitChanged?.call(v);
+                    },
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: 20),
 
-            // Strength slider
+            // Strength slider (0–1 on V4.5, 0–5 on V5)
             _buildSlider(
               label: context.l.refStrength,
               value: _strength,
+              max: widget.caps.referenceStrengthMax,
               onChanged: (v) {
                 setState(() => _strength = v);
                 widget.onStrengthChanged(v);
@@ -207,16 +266,19 @@ class _DirectorRefEditorSheetState extends State<DirectorRefEditorSheet> {
             ),
             const SizedBox(height: 16),
 
-            // Fidelity slider
-            _buildSlider(
-              label: context.l.refFidelity,
-              value: _fidelity,
-              onChanged: (v) {
-                setState(() => _fidelity = v);
-                widget.onFidelityChanged(v);
-              },
-            ),
-            const SizedBox(height: 24),
+            // Fidelity slider — V4.5 only
+            if (!v5) ...[
+              _buildSlider(
+                label: context.l.refFidelity,
+                value: _fidelity,
+                onChanged: (v) {
+                  setState(() => _fidelity = v);
+                  widget.onFidelityChanged(v);
+                },
+              ),
+              const SizedBox(height: 24),
+            ] else
+              const SizedBox(height: 8),
           ],
         ),
       ),
@@ -227,6 +289,7 @@ class _DirectorRefEditorSheetState extends State<DirectorRefEditorSheet> {
     required String label,
     required double value,
     required ValueChanged<double> onChanged,
+    double max = 1.0,
   }) {
     final t = context.t;
     return Column(
@@ -247,7 +310,7 @@ class _DirectorRefEditorSheetState extends State<DirectorRefEditorSheet> {
             EditableSliderValue(
               value: value,
               softMin: 0.0,
-              softMax: 1.0,
+              softMax: max,
               decimals: 2,
               onChanged: onChanged,
               style: TextStyle(
@@ -260,11 +323,11 @@ class _DirectorRefEditorSheetState extends State<DirectorRefEditorSheet> {
         ),
         const SizedBox(height: 4),
         VisionSlider.subtle(
-          value: value.clamp(0.0, 1.0),
+          value: value.clamp(0.0, max),
           onChanged: onChanged,
           t: t,
           min: 0.0,
-          max: 1.0,
+          max: max,
         ),
       ],
     );

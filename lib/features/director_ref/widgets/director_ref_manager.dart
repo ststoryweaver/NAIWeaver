@@ -1,4 +1,6 @@
 import '../../../core/widgets/model_gate.dart';
+import '../../../core/models/nai_model.dart';
+import '../../generation/providers/generation_notifier.dart';
 import '../../../core/utils/file_picker_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -77,15 +79,7 @@ class _DirectorRefManagerState extends State<DirectorRefManager> {
 
   Future<void> _loadSaved(SavedDirectorRef saved) async {
     final notifier = context.read<DirectorRefNotifier>();
-    await notifier.addReference(saved.reference.originalImageBytes);
-    // Update the newly-added reference with saved settings
-    final refs = notifier.references;
-    if (refs.isNotEmpty) {
-      final last = refs.last;
-      notifier.updateType(last.id, saved.reference.type);
-      notifier.updateStrength(last.id, saved.reference.strength);
-      notifier.updateFidelity(last.id, saved.reference.fidelity);
-    }
+    await notifier.addSavedReference(saved.reference);
   }
 
   Future<String?> _promptForName(BuildContext context, String title) async {
@@ -276,15 +270,20 @@ class _DirectorRefManagerState extends State<DirectorRefManager> {
   Widget _buildGrid(BuildContext context, DirectorRefNotifier notifier,
       List<DirectorReference> refs) {
     final t = context.t;
+    final caps = context.select<GenerationNotifier?, NaiCaps>(
+        (n) => n?.state.model.caps ?? NaiCaps.v45);
     return Padding(
       padding: const EdgeInsets.all(16),
       child: ListView(
         children: [
           ...refs.map((ref) => _ReferenceCard(
                 reference: ref,
+                caps: caps,
                 onTypeChanged: (t) => notifier.updateType(ref.id, t),
                 onStrengthChanged: (v) => notifier.updateStrength(ref.id, v),
                 onFidelityChanged: (v) => notifier.updateFidelity(ref.id, v),
+                onPreferSameOutfitChanged: (v) =>
+                    notifier.updatePreferSameOutfit(ref.id, v),
                 onRemove: () => notifier.removeReference(ref.id),
                 onSave: () => _saveToLibrary(ref),
               )),
@@ -368,22 +367,28 @@ String _localizedRefType(BuildContext context, DirectorReferenceType type) {
       return l.refTypeStyle;
     case DirectorReferenceType.characterAndStyle:
       return l.refTypeCharAndStyle;
+    case DirectorReferenceType.outfit:
+      return l.refTypeOutfit;
   }
 }
 
 class _ReferenceCard extends StatelessWidget {
   final DirectorReference reference;
+  final NaiCaps caps;
   final Function(DirectorReferenceType) onTypeChanged;
   final Function(double) onStrengthChanged;
   final Function(double) onFidelityChanged;
+  final ValueChanged<bool> onPreferSameOutfitChanged;
   final VoidCallback onRemove;
   final VoidCallback onSave;
 
   const _ReferenceCard({
     required this.reference,
+    required this.caps,
     required this.onTypeChanged,
     required this.onStrengthChanged,
     required this.onFidelityChanged,
+    required this.onPreferSameOutfitChanged,
     required this.onRemove,
     required this.onSave,
   });
@@ -396,6 +401,8 @@ class _ReferenceCard extends StatelessWidget {
         return const Color(0xFFFF00FF);
       case DirectorReferenceType.characterAndStyle:
         return const Color(0xFFFFD700);
+      case DirectorReferenceType.outfit:
+        return Colors.lightGreenAccent;
     }
   }
 
@@ -405,6 +412,7 @@ class _ReferenceCard extends StatelessWidget {
     final color = _colorForType(reference.type);
     final mobile = isMobile(context);
     final thumbSize = mobile ? 64.0 : 80.0;
+    final v5 = caps.preciseReferenceV5;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -441,7 +449,10 @@ class _ReferenceCard extends StatelessWidget {
                 // Type selector + save + remove button
                 Row(
                   children: [
-                    ...DirectorReferenceType.values.map((refType) {
+                    ...DirectorReferenceType.values
+                        .where((ty) =>
+                            v5 || !ty.isV5Only || ty == reference.type)
+                        .map((refType) {
                       final isSelected = reference.type == refType;
                       final c = _colorForType(refType);
                       return Padding(
@@ -494,24 +505,57 @@ class _ReferenceCard extends StatelessWidget {
                     ),
                   ],
                 ),
+                if (!v5 && reference.type.isV5Only)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      context.l.refOutfitV5Only,
+                      style: TextStyle(
+                          fontSize: t.fontSize(8), color: t.accentDanger),
+                    ),
+                  ),
+                if (v5 && reference.type.hasOutfitPreference)
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          context.l.refPreferSameOutfit,
+                          style: TextStyle(
+                            fontSize: t.fontSize(mobile ? 9 : 7),
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 1,
+                            color: t.textDisabled,
+                          ),
+                        ),
+                      ),
+                      Switch(
+                        value: reference.effectivePreferSameOutfit,
+                        activeThumbColor: color,
+                        onChanged: onPreferSameOutfitChanged,
+                      ),
+                    ],
+                  ),
                 const SizedBox(height: 12),
 
-                // Strength
+                // Strength (0–1 on V4.5, 0–5 on V5)
                 _InlineSlider(
                   label: context.l.refStrengthShort,
                   value: reference.strength,
+                  max: caps.referenceStrengthMax,
                   color: color,
                   onChanged: onStrengthChanged,
                 ),
-                const SizedBox(height: 6),
 
-                // Fidelity
-                _InlineSlider(
-                  label: context.l.refFidelityShort,
-                  value: reference.fidelity,
-                  color: color,
-                  onChanged: onFidelityChanged,
-                ),
+                // Fidelity — V4.5 only
+                if (!v5) ...[
+                  const SizedBox(height: 6),
+                  _InlineSlider(
+                    label: context.l.refFidelityShort,
+                    value: reference.fidelity,
+                    color: color,
+                    onChanged: onFidelityChanged,
+                  ),
+                ],
               ],
             ),
           ),
@@ -616,12 +660,14 @@ class _SavedRefCard extends StatelessWidget {
 class _InlineSlider extends StatelessWidget {
   final String label;
   final double value;
+  final double max;
   final Color color;
   final ValueChanged<double> onChanged;
 
   const _InlineSlider({
     required this.label,
     required this.value,
+    this.max = 1.0,
     required this.color,
     required this.onChanged,
   });
@@ -646,10 +692,10 @@ class _InlineSlider extends StatelessWidget {
         ),
         Expanded(
           child: VisionSlider(
-            value: value,
+            value: value.clamp(0.0, max),
             onChanged: onChanged,
             min: 0.0,
-            max: 1.0,
+            max: max,
             activeColor: color.withValues(alpha: 0.5),
             inactiveColor: t.textMinimal,
             thumbColor: color,

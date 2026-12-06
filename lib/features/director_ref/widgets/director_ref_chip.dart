@@ -22,6 +22,8 @@ class DirectorRefChip extends StatelessWidget {
         return Icons.palette;
       case DirectorReferenceType.characterAndStyle:
         return Icons.auto_awesome;
+      case DirectorReferenceType.outfit:
+        return Icons.checkroom;
     }
   }
 
@@ -34,6 +36,8 @@ class DirectorRefChip extends StatelessWidget {
         return t.accentRefStyle;
       case DirectorReferenceType.characterAndStyle:
         return t.accentRefCharStyle;
+      case DirectorReferenceType.outfit:
+        return t.accentSuccess;
     }
   }
 

@@ -40,6 +40,9 @@ class DirectorRefShelf extends StatelessWidget {
         onTypeChanged: (t) => notifier.updateType(ref.id, t),
         onStrengthChanged: (v) => notifier.updateStrength(ref.id, v),
         onFidelityChanged: (v) => notifier.updateFidelity(ref.id, v),
+        onPreferSameOutfitChanged: (v) =>
+            notifier.updatePreferSameOutfit(ref.id, v),
+        caps: ModelGate.activeCaps(context),
         onToggleEnabled: () => notifier.toggleEnabled(ref.id),
         onRemove: () => notifier.removeReference(ref.id),
       ),
@@ -134,14 +137,7 @@ class DirectorRefShelf extends StatelessWidget {
       builder: (_) => SavedRefsSheet(
         onLoad: (saved) async {
           final notifier = context.read<DirectorRefNotifier>();
-          await notifier.addReference(saved.reference.originalImageBytes);
-          final refs = notifier.references;
-          if (refs.isNotEmpty) {
-            final last = refs.last;
-            notifier.updateType(last.id, saved.reference.type);
-            notifier.updateStrength(last.id, saved.reference.strength);
-            notifier.updateFidelity(last.id, saved.reference.fidelity);
-          }
+          await notifier.addSavedReference(saved.reference);
         },
         onPickImage: () => _pickAndAdd(context),
         onBrowseFiles: !kIsWeb && Platform.isAndroid
@@ -418,6 +414,7 @@ class _SavedRefTile extends StatelessWidget {
       DirectorReferenceType.character => 'CHAR',
       DirectorReferenceType.style => 'STYLE',
       DirectorReferenceType.characterAndStyle => 'C&S',
+      DirectorReferenceType.outfit => 'OUTFIT',
     };
 
     return InkWell(

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
 
@@ -17,16 +18,83 @@ class ReferenceImageProcessor {
     return compute(_processInIsolate, sourceBytes);
   }
 
+  /// Process a source image for both Precise Reference formats in one
+  /// isolate hop: (V4.5 padded base64, V5 bucketed base64).
+  static Future<(String, String)> processBoth(Uint8List sourceBytes) {
+    return compute(_processBothInIsolate, sourceBytes);
+  }
+
+  /// NovelAI's 97 V5 Precise Reference buckets: for every height from 4096
+  /// down to 1024 in steps of 64, the widest multiple of 64 within one
+  /// megapixel — then the same buckets on their side. Mirrors the web
+  /// client (via novelai-python's `_director_buckets`).
+  static final List<(int, int)> v5Buckets = _buildV5Buckets();
+
+  static List<(int, int)> _buildV5Buckets() {
+    final portrait = <(int, int)>[
+      for (var h = 4096; h >= 1024; h -= 64) ((1048576 ~/ (h * 64)) * 64, h),
+    ];
+    return [
+      ...portrait,
+      for (final (w, h) in portrait.sublist(0, portrait.length - 1).reversed)
+        (h, w),
+    ];
+  }
+
+  /// The V5 bucket closest to [width]×[height] by log aspect ratio.
+  static (int, int) nearestV5Bucket(int width, int height) {
+    final logAspect =
+        math.log(math.max(width, 1) / math.max(height, 1));
+    var best = v5Buckets.first;
+    var bestDist = double.infinity;
+    for (final b in v5Buckets) {
+      final d = (logAspect - math.log(b.$1 / b.$2)).abs();
+      if (d < bestDist) {
+        bestDist = d;
+        best = b;
+      }
+    }
+    return best;
+  }
+
   /// Process a source image for vibe transfer — resized to standard reference dims.
   static Future<(Uint8List, String)> processVibeImage(Uint8List sourceBytes) {
     return compute(_processInIsolate, sourceBytes);
   }
 }
 
+(String, String) _processBothInIsolate(Uint8List sourceBytes) {
+  final decoded = img.decodeImage(sourceBytes);
+  if (decoded == null) throw Exception('Failed to decode reference image');
+  return (_padToCanvas(decoded).$2, base64Encode(bucketV5(decoded)));
+}
+
+/// V5: scale [decoded] to cover the nearest bucket, centre-crop to it, and
+/// flatten onto black (RGB) so no alpha-channel metadata rides along.
+@visibleForTesting
+Uint8List bucketV5(img.Image decoded) {
+  final (bw, bh) =
+      ReferenceImageProcessor.nearestV5Bucket(decoded.width, decoded.height);
+  final scale = math.max(bw / decoded.width, bh / decoded.height);
+  final rw = math.max((decoded.width * scale).round(), bw);
+  final rh = math.max((decoded.height * scale).round(), bh);
+  final resized = img.copyResize(decoded,
+      width: rw, height: rh, interpolation: img.Interpolation.cubic);
+  final cropped = img.copyCrop(resized,
+      x: (rw - bw) ~/ 2, y: (rh - bh) ~/ 2, width: bw, height: bh);
+  final canvas = img.Image(width: bw, height: bh);
+  img.fill(canvas, color: img.ColorRgb8(0, 0, 0));
+  img.compositeImage(canvas, cropped);
+  return Uint8List.fromList(img.encodePng(canvas));
+}
+
 (Uint8List, String) _processInIsolate(Uint8List sourceBytes) {
   final decoded = img.decodeImage(sourceBytes);
   if (decoded == null) throw Exception('Failed to decode reference image');
+  return _padToCanvas(decoded);
+}
 
+(Uint8List, String) _padToCanvas(img.Image decoded) {
   final srcAspect = decoded.width / decoded.height;
 
   // Find best matching target by aspect ratio distance

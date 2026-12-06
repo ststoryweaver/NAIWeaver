@@ -5,9 +5,14 @@ enum DirectorReferenceType {
   character,
   style,
   characterAndStyle,
+
+  /// V5 only: the outfit, without the wearer (`costume` on the wire).
+  outfit,
 }
 
 extension DirectorReferenceTypeX on DirectorReferenceType {
+  /// The V4.5 `base_caption`. [outfit] has no V4.5 equivalent and is never
+  /// sent there (see [DirectorReference.isSendable]).
   String get apiCaption {
     switch (this) {
       case DirectorReferenceType.character:
@@ -16,8 +21,23 @@ extension DirectorReferenceTypeX on DirectorReferenceType {
         return 'style';
       case DirectorReferenceType.characterAndStyle:
         return 'character&style';
+      case DirectorReferenceType.outfit:
+        return 'costume';
     }
   }
+
+  /// Only exists on models with V5-style Precise Reference.
+  bool get isV5Only => this == DirectorReferenceType.outfit;
+
+  /// Whether the V5 "Prefer same outfit" toggle applies to this type.
+  bool get hasOutfitPreference =>
+      this == DirectorReferenceType.character ||
+      this == DirectorReferenceType.characterAndStyle;
+
+  /// NovelAI's default for "Prefer same outfit": off for Character, on for
+  /// Character & Style (the plain V4.5 captions keep their old meaning).
+  bool get defaultPreferSameOutfit =>
+      this == DirectorReferenceType.characterAndStyle;
 
   String get label {
     switch (this) {
@@ -27,6 +47,8 @@ extension DirectorReferenceTypeX on DirectorReferenceType {
         return 'STYLE';
       case DirectorReferenceType.characterAndStyle:
         return 'CHAR & STYLE';
+      case DirectorReferenceType.outfit:
+        return 'OUTFIT';
     }
   }
 }
@@ -34,10 +56,20 @@ extension DirectorReferenceTypeX on DirectorReferenceType {
 class DirectorReference {
   final String id;
   final Uint8List originalImageBytes;
+
+  /// V4.5 image: padded onto the nearest of three fixed canvases.
   final String processedBase64;
+
+  /// V5 image: cover-cropped to the nearest ~1 MP bucket. Derived, never
+  /// persisted; empty until processed.
+  final String processedV5Base64;
   final DirectorReferenceType type;
   final double strength;
   final double fidelity;
+
+  /// V5 "Prefer same outfit"; null means the type's default
+  /// ([DirectorReferenceTypeX.defaultPreferSameOutfit]).
+  final bool? preferSameOutfit;
 
   /// Whether this reference is included in the generation payload. Disabled
   /// references stay in the list but are filtered out of
@@ -48,26 +80,58 @@ class DirectorReference {
     required this.id,
     required this.originalImageBytes,
     required this.processedBase64,
+    this.processedV5Base64 = '',
     this.type = DirectorReferenceType.character,
     this.strength = 0.6,
     this.fidelity = 0.5,
+    this.preferSameOutfit,
     this.enabled = true,
   });
+
+  bool get effectivePreferSameOutfit =>
+      preferSameOutfit ?? type.defaultPreferSameOutfit;
+
+  /// Whether this reference can be sent to a model with ([v5] = true) or
+  /// without V5-style Precise Reference. Outfit references are V5 only.
+  bool isSendable({required bool v5}) => v5 || !type.isV5Only;
+
+  /// The `base_caption` for the model family. V5 encodes "Prefer same outfit"
+  /// in the caption (`character_mainoutfit` / `character&style_anyoutfit`);
+  /// V4.5 folds both back to the plain type.
+  String captionFor({required bool v5}) {
+    if (v5 && type.hasOutfitPreference) {
+      final prefer = effectivePreferSameOutfit;
+      if (type == DirectorReferenceType.character && prefer) {
+        return 'character_mainoutfit';
+      }
+      if (type == DirectorReferenceType.characterAndStyle && !prefer) {
+        return 'character&style_anyoutfit';
+      }
+    }
+    return type.apiCaption;
+  }
 
   DirectorReference copyWith({
     DirectorReferenceType? type,
     double? strength,
     double? fidelity,
     String? processedBase64,
+    String? processedV5Base64,
+    bool? preferSameOutfit,
+    bool clearPreferSameOutfit = false,
     bool? enabled,
   }) {
     return DirectorReference(
       id: id,
       originalImageBytes: originalImageBytes,
       processedBase64: processedBase64 ?? this.processedBase64,
+      processedV5Base64: processedV5Base64 ?? this.processedV5Base64,
       type: type ?? this.type,
       strength: strength ?? this.strength,
       fidelity: fidelity ?? this.fidelity,
+      preferSameOutfit: clearPreferSameOutfit
+          ? null
+          : (preferSameOutfit ?? this.preferSameOutfit),
       enabled: enabled ?? this.enabled,
     );
   }
@@ -78,6 +142,7 @@ class DirectorReference {
         'type': type.name,
         'strength': strength,
         'fidelity': fidelity,
+        if (preferSameOutfit != null) 'preferSameOutfit': preferSameOutfit,
         'enabled': enabled,
       };
 
@@ -94,6 +159,7 @@ class DirectorReference {
       type: type,
       strength: (json['strength'] as num?)?.toDouble() ?? 0.6,
       fidelity: (json['fidelity'] as num?)?.toDouble() ?? 0.5,
+      preferSameOutfit: json['preferSameOutfit'] as bool?,
       enabled: json['enabled'] as bool? ?? true,
     );
   }
