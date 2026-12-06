@@ -3428,6 +3428,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get img2imgChangeRes => '更改';
 
   @override
+  String get img2imgShowSource => '显示原图 — 点按切换，长按临时查看（桌面端：按住空格键）';
+
+  @override
+  String get img2imgCompareSlider => '对比滑块';
+
+  @override
+  String get img2imgExitCompareSlider => '退出对比滑块';
+
+  @override
+  String get img2imgResetZoom => '重置缩放（或双击）';
+
+  @override
   String get duplicateImageWarning => '生成的图像与上次完全相同——请尝试更换种子或检查氛围迁移/参考图';
 
   @override

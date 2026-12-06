@@ -3502,6 +3502,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get img2imgChangeRes => 'CHANGE';
 
   @override
+  String get img2imgShowSource =>
+      'Show source — tap to toggle, hold to peek (desktop: hold Space)';
+
+  @override
+  String get img2imgCompareSlider => 'Compare slider';
+
+  @override
+  String get img2imgExitCompareSlider => 'Exit compare slider';
+
+  @override
+  String get img2imgResetZoom => 'Reset zoom (or double-tap)';
+
+  @override
   String get duplicateImageWarning =>
       'Image identical to last generation — try a different seed or check your vibes/references';
 
