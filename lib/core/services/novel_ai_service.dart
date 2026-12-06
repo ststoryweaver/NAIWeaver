@@ -26,7 +26,7 @@ class UnauthorizedException implements Exception {
 /// Model selection and per-model request sanitising live in [NaiModel] and
 /// [buildNaiGenerateBody]; this class only does transport.
 class NovelAIService {
-  final Dio _dio = Dio();
+  final Dio _dio;
   final String _apiKey;
 
   /// NovelAI hosts. Every request is built through [_imageUrl] / [_apiUrl]
@@ -58,7 +58,9 @@ class NovelAIService {
     return null;
   }
 
-  NovelAIService(this._apiKey) {
+  /// [dio] is for tests, which install an interceptor to capture request
+  /// bodies without touching the network.
+  NovelAIService(this._apiKey, {Dio? dio}) : _dio = dio ?? Dio() {
     _dio.options.connectTimeout = const Duration(seconds: 60);
     _dio.options.receiveTimeout = const Duration(minutes: 5);
     if (kDebugMode) {
@@ -218,6 +220,8 @@ class NovelAIService {
     String? maskBase64,
     double? img2imgStrength,
     double? img2imgNoise,
+    /// Color Correct for inpainting. Sent only in an infill body's nested
+    /// `img2img` block (strength below 100%); plain img2img ignores it.
     bool? img2imgColorCorrect,
     bool upscaledEnhance = false,
     int? maskBlur,
@@ -260,6 +264,7 @@ class NovelAIService {
       maskBase64: maskBase64,
       img2imgStrength: img2imgStrength,
       img2imgNoise: img2imgNoise,
+      colorCorrect: img2imgColorCorrect,
       upscaledEnhance: upscaledEnhance,
       maskBlur: maskBlur,
       directorRefImages: directorRefImages,

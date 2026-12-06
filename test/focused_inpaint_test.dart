@@ -364,5 +364,31 @@ void main() {
       expect(plain.focusedInpaint, isNull);
       expect([plain.width, plain.height], [w, h]);
     });
+
+    test('the crop request keeps the Color Correct and strength settings',
+        () async {
+      const w = 512, h = 512;
+      for (final cc in [true, false]) {
+        final session = Img2ImgSession(
+          sourceImageBytes:
+              Uint8List.fromList(img.encodePng(noiseImage(w, h, seed: 3))),
+          sourceWidth: w,
+          sourceHeight: h,
+          settings: Img2ImgSettings(strength: 0.5, colorCorrect: cc),
+          maskStrokes: const [
+            MaskStroke(points: [Offset(0.5, 0.5)], radius: 0.03),
+          ],
+        );
+        final focused = await Img2ImgRequestBuilder.build(
+          session: session,
+          targetWidth: w,
+          targetHeight: h,
+          focusedInpaint: true,
+        );
+        expect(focused.focusedInpaint, isNotNull);
+        expect(focused.colorCorrect, cc);
+        expect(focused.strength, 0.5);
+      }
+    });
   });
 }
