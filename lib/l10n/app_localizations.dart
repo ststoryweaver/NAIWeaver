@@ -3802,12 +3802,6 @@ abstract class AppLocalizations {
   /// **'MASK BLUR'**
   String get img2imgMaskBlur;
 
-  /// No description provided for @img2imgColorCorrect.
-  ///
-  /// In en, this message translates to:
-  /// **'COLOR CORRECT'**
-  String get img2imgColorCorrect;
-
   /// No description provided for @img2imgSourceInfo.
   ///
   /// In en, this message translates to:
@@ -6511,6 +6505,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'CHANGE'**
   String get img2imgChangeRes;
+
+  /// No description provided for @img2imgLeaveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave this image?'**
+  String get img2imgLeaveTitle;
+
+  /// No description provided for @img2imgLeaveMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Your painted mask and generated result will be discarded.'**
+  String get img2imgLeaveMessage;
+
+  /// No description provided for @img2imgLeaveConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get img2imgLeaveConfirm;
+
+  /// No description provided for @img2imgCharacters.
+  ///
+  /// In en, this message translates to:
+  /// **'CHARACTERS'**
+  String get img2imgCharacters;
+
+  /// No description provided for @img2imgCharactersShared.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared with the main page: changes here apply there too, and these characters are sent with every img2img and inpaint request.'**
+  String get img2imgCharactersShared;
 
   /// No description provided for @duplicateImageWarning.
   ///

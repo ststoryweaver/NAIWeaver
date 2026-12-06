@@ -2003,9 +2003,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get img2imgMaskBlur => 'マスクブラー';
 
   @override
-  String get img2imgColorCorrect => '色補正';
-
-  @override
   String get img2imgSourceInfo => 'ソース';
 
   @override
@@ -3438,6 +3435,22 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get img2imgChangeRes => '変更';
+
+  @override
+  String get img2imgLeaveTitle => 'この画像を閉じますか？';
+
+  @override
+  String get img2imgLeaveMessage => '描いたマスクと生成結果は破棄されます。';
+
+  @override
+  String get img2imgLeaveConfirm => '破棄';
+
+  @override
+  String get img2imgCharacters => 'キャラクター';
+
+  @override
+  String get img2imgCharactersShared =>
+      'メインページと共通です。ここでの変更はメインページにも反映され、これらのキャラクターはすべてのimg2img・インペイントのリクエストに送信されます。';
 
   @override
   String get duplicateImageWarning =>

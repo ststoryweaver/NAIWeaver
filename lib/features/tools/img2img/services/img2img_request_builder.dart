@@ -8,7 +8,14 @@ import 'mask_encoder.dart';
 /// The assembled request ready for GenerationNotifier.generateImg2Img().
 class Img2ImgRequest {
   final String prompt;
+
+  /// The user's negative prompt, raw: wildcards and tag aliases are resolved
+  /// by GenerationNotifier.generateImg2Img, as for txt2img.
   final String negativePrompt;
+
+  /// Negative content from active styles, appended after [negativePrompt]
+  /// once that has been processed (style text is not wildcard-expanded).
+  final String? styleNegative;
   final int width;
   final int height;
   final double scale;
@@ -18,7 +25,6 @@ class Img2ImgRequest {
   final String? maskBase64;
   final double strength;
   final double noise;
-  final bool colorCorrect;
   final int maskBlur;
   final String? promptPrefix;
   final String? promptSuffix;
@@ -29,6 +35,7 @@ class Img2ImgRequest {
   Img2ImgRequest({
     required this.prompt,
     required this.negativePrompt,
+    this.styleNegative,
     required this.width,
     required this.height,
     required this.scale,
@@ -38,7 +45,6 @@ class Img2ImgRequest {
     this.maskBase64,
     required this.strength,
     required this.noise,
-    required this.colorCorrect,
     required this.maskBlur,
     this.promptPrefix,
     this.promptSuffix,
@@ -90,13 +96,10 @@ class Img2ImgRequestBuilder {
       }
     }
 
-    final effectiveNegative = styleNegativeContent != null && styleNegativeContent.isNotEmpty
-        ? '${session.negativePrompt}, $styleNegativeContent'
-        : session.negativePrompt;
-
     return Img2ImgRequest(
       prompt: session.prompt,
-      negativePrompt: effectiveNegative,
+      negativePrompt: session.negativePrompt,
+      styleNegative: styleNegativeContent,
       width: targetWidth,
       height: targetHeight,
       scale: scale,
@@ -106,7 +109,6 @@ class Img2ImgRequestBuilder {
       maskBase64: maskBase64,
       strength: session.settings.strength,
       noise: session.settings.noise,
-      colorCorrect: session.settings.colorCorrect,
       maskBlur: session.settings.maskBlur,
       promptPrefix: promptPrefix,
       promptSuffix: promptSuffix,

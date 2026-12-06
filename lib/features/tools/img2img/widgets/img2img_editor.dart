@@ -5,6 +5,7 @@ import '../../../../core/l10n/l10n_extensions.dart';
 import '../../../../core/theme/theme_extensions.dart';
 import '../../../../core/utils/app_snackbar.dart';
 import '../../../../core/utils/responsive.dart';
+import '../../../../core/widgets/confirm_dialog.dart';
 import '../../../generation/providers/generation_notifier.dart';
 import '../../canvas/providers/canvas_notifier.dart';
 import '../../canvas/services/canvas_gallery_service.dart';
@@ -168,66 +169,56 @@ class _Img2ImgEditorState extends State<Img2ImgEditor> {
         }
         return KeyEventResult.ignored;
       },
-      child: Stack(
-      children: [
-        Column(
-          children: [
-            _buildHeader(context, img2imgNotifier, genNotifier, isLoading),
-            Expanded(
-              child: mobile
-                  ? canvasArea
-                  : Row(
-                      children: [
-                        Expanded(flex: 3, child: canvasArea),
-                        SizedBox(
-                          width: 280,
-                          child: Img2ImgSettingsPanel(
-                            promptController: _promptController,
-                            negativePromptController: _negativePromptController,
-                          ),
-                        ),
-                      ],
-                    ),
-            ),
-          ],
-        ),
-        // Mobile FAB for settings
-        if (mobile)
-          Positioned(
-            right: 16,
-            bottom: 16,
-            child: FloatingActionButton(
-              mini: true,
-              tooltip: context.l.img2imgSettings,
-              backgroundColor: t.accentEdit,
-              onPressed: () {
-                showModalBottomSheet(
-                  context: context,
-                  isScrollControlled: true,
-                  backgroundColor: t.surfaceHigh,
-                  builder: (_) => DraggableScrollableSheet(
-                    initialChildSize: 0.6,
-                    maxChildSize: 0.9,
-                    minChildSize: 0.3,
-                    expand: false,
-                    builder: (_, scrollController) => SingleChildScrollView(
-                      controller: scrollController,
-                      child: Padding(
-                        padding: const EdgeInsets.only(bottom: 24),
+      child: Column(
+        children: [
+          _buildHeader(context, img2imgNotifier, genNotifier, isLoading),
+          Expanded(
+            child: mobile
+                ? canvasArea
+                : Row(
+                    children: [
+                      Expanded(flex: 3, child: canvasArea),
+                      SizedBox(
+                        width: 280,
                         child: Img2ImgSettingsPanel(
                           promptController: _promptController,
                           negativePromptController: _negativePromptController,
                         ),
                       ),
-                    ),
+                    ],
                   ),
-                );
-              },
-              child: const Icon(Icons.tune, size: 20),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Mobile only: the settings panel lives in a bottom sheet. It is opened
+  /// from the header rather than a floating button, because a button pinned
+  /// over the canvas covered the mask toolbar's Load mask button and was hit
+  /// by accident while inpainting.
+  void _openSettingsSheet(BuildContext context) {
+    final t = context.tRead;
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: t.surfaceHigh,
+      builder: (_) => DraggableScrollableSheet(
+        initialChildSize: 0.6,
+        maxChildSize: 0.9,
+        minChildSize: 0.3,
+        expand: false,
+        builder: (_, scrollController) => SingleChildScrollView(
+          controller: scrollController,
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 24),
+            child: Img2ImgSettingsPanel(
+              promptController: _promptController,
+              negativePromptController: _negativePromptController,
             ),
           ),
-      ],
-    ),
+        ),
+      ),
     );
   }
 
@@ -319,7 +310,7 @@ class _Img2ImgEditorState extends State<Img2ImgEditor> {
         children: [
           IconButton(
             icon: Icon(Icons.arrow_back, size: 16, color: t.textDisabled),
-            onPressed: () => img2imgNotifier.clearSession(),
+            onPressed: () => _confirmLeave(context, img2imgNotifier),
             tooltip: l.img2imgBackToPicker,
           ),
           const Spacer(),
@@ -424,6 +415,21 @@ class _Img2ImgEditorState extends State<Img2ImgEditor> {
             const SizedBox(width: 4),
           ],
 
+          // Settings sheet (mobile only; desktop shows the side panel)
+          if (isMobile(context)) ...[
+            SizedBox(
+              height: 36,
+              child: IconButton(
+                key: const ValueKey('img2img-settings-button'),
+                onPressed: () => _openSettingsSheet(context),
+                icon: const Icon(Icons.tune, size: 16),
+                tooltip: l.img2imgSettings,
+                style: IconButton.styleFrom(foregroundColor: t.accentEdit),
+              ),
+            ),
+            const SizedBox(width: 4),
+          ],
+
           // Generate button — icon-only on mobile
           if (isMobile(context))
             SizedBox(
@@ -470,6 +476,26 @@ class _Img2ImgEditorState extends State<Img2ImgEditor> {
         ],
       ),
     );
+  }
+
+  /// Back to the source picker. Leaving drops the mask and any result, so
+  /// ask first when there is something to lose.
+  Future<void> _confirmLeave(BuildContext context, Img2ImgNotifier img2imgNotifier) async {
+    final session = img2imgNotifier.session;
+    final hasWork = session != null &&
+        (session.hasMask || session.resultImageBytes != null);
+    if (hasWork) {
+      final l = context.l;
+      final confirm = await showConfirmDialog(
+        context,
+        title: l.img2imgLeaveTitle,
+        message: l.img2imgLeaveMessage,
+        confirmLabel: l.img2imgLeaveConfirm,
+        cancelLabel: l.commonCancel,
+      );
+      if (confirm != true) return;
+    }
+    img2imgNotifier.clearSession();
   }
 
   void _openCanvasEditor(BuildContext context, Img2ImgNotifier img2imgNotifier) async {

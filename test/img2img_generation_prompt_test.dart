@@ -1,0 +1,142 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
+import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:naiweaver/core/models/nai_model.dart';
+import 'package:naiweaver/core/services/novel_ai_service.dart';
+import 'package:naiweaver/core/services/preferences_service.dart';
+import 'package:naiweaver/core/services/tag_service.dart';
+import 'package:naiweaver/core/services/wildcard_service.dart';
+import 'package:naiweaver/features/generation/models/nai_character.dart';
+import 'package:naiweaver/features/generation/providers/generation_notifier.dart';
+import 'package:naiweaver/features/tools/img2img/models/img2img_session.dart';
+import 'package:naiweaver/features/tools/img2img/services/img2img_request_builder.dart';
+
+/// Records the named arguments of the last generateImage call.
+class _Service implements NovelAIService {
+  final ready = Completer<void>();
+  Map<Symbol, dynamic>? lastArgs;
+
+  @override
+  Future<NaiSubscription?> getSubscription() async {
+    if (!ready.isCompleted) ready.complete();
+    return null;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) {
+    if (invocation.memberName == #generateImage) {
+      lastArgs = invocation.namedArguments;
+      return Future<GenerationResult>.value(
+        GenerationResult(imageBytes: Uint8List(0), metadata: {}),
+      );
+    }
+    return super.noSuchMethod(invocation);
+  }
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('img2img / inpaint expand wildcards like txt2img does', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
+    final prefs = PreferencesService(
+      await SharedPreferences.getInstance(),
+      const FlutterSecureStorage(),
+    );
+    await prefs.setAutoSaveImages(false);
+    final directory = await Directory.systemTemp.createTemp(
+      'naiweaver_i2i_prompt_',
+    );
+    addTearDown(() async {
+      expect(p.basename(directory.path), startsWith('naiweaver_i2i_prompt_'));
+      await directory.delete(recursive: true);
+    });
+    final wildcards = Directory(p.join(directory.path, 'wildcards'));
+    await wildcards.create();
+    // Single-line files make the random pick deterministic.
+    await File(p.join(wildcards.path, 'hair.txt')).writeAsString('red hair\n');
+    await File(p.join(wildcards.path, 'bad.txt')).writeAsString('blurry\n');
+    await File(p.join(wildcards.path, 'pose.txt')).writeAsString('sitting\n');
+
+    final service = _Service();
+    final notifier = GenerationNotifier(
+      preferences: prefs,
+      tagService: TagService(filePath: p.join(directory.path, 'tags.json')),
+      wildcardService: WildcardService(wildcardDir: wildcards.path),
+      outputDir: p.join(directory.path, 'output'),
+      presetsFilePath: p.join(directory.path, 'presets.json'),
+      stylesFilePath: p.join(directory.path, 'styles.json'),
+      serviceFactory: (_) => service,
+    );
+    addTearDown(notifier.dispose);
+    await service.ready.future;
+
+    for (final mask in [null, 'bWFzaw==']) {
+      service.lastArgs = null;
+      await notifier.generateImg2Img(
+        Img2ImgRequest(
+          prompt: '1girl, __hair__',
+          negativePrompt: 'lowres, __bad__',
+          styleNegative: 'style neg __kept__',
+          width: 64,
+          height: 64,
+          scale: 5,
+          steps: 28,
+          sampler: 'k_euler_ancestral',
+          sourceImageBase64: 'c3Jj',
+          maskBase64: mask,
+          strength: 0.7,
+          noise: 0,
+          maskBlur: 0,
+          characters: [
+            NaiCharacter(
+              prompt: 'boy, __pose__',
+              uc: '__bad__',
+              center: NaiCoordinate(x: 0.5, y: 0.5),
+            ),
+          ],
+        ),
+      );
+
+      final args = service.lastArgs;
+      expect(args, isNotNull, reason: 'mask: $mask');
+      expect(args![#action], mask == null ? 'img2img' : 'infill');
+      expect(args[#prompt], '1girl, red hair');
+      // Style negative is appended after processing, untouched, as on txt2img.
+      expect(args[#negativePrompt], 'lowres, blurry, style neg __kept__');
+      final characters = args[#characters] as List<NaiCharacter>;
+      expect(characters.single.prompt, 'boy, sitting');
+      expect(characters.single.uc, 'blurry');
+    }
+  });
+
+  test('the request builder keeps the style negative separate', () async {
+    // generateImg2Img appends it after wildcard processing; merging it in the
+    // builder too would send it twice (or wildcard-expand style text).
+    final request = await Img2ImgRequestBuilder.build(
+      session: Img2ImgSession(
+        sourceImageBytes: Uint8List.fromList(
+          img.encodePng(img.Image(width: 8, height: 8)),
+        ),
+        sourceWidth: 8,
+        sourceHeight: 8,
+        prompt: 'a',
+        negativePrompt: 'b',
+      ),
+      targetWidth: 8,
+      targetHeight: 8,
+      styleNegativeContent: 'c',
+    );
+    expect(request.negativePrompt, 'b');
+    expect(request.styleNegative, 'c');
+  });
+}
