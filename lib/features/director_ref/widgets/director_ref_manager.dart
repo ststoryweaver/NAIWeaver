@@ -4,7 +4,8 @@ import '../../generation/providers/generation_notifier.dart';
 import '../../../core/utils/file_picker_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../../core/services/path_service.dart';
+import '../../../core/providers/reference_library_notifier.dart';
+import '../../../core/widgets/reference_library_widgets.dart';
 import '../../../core/services/reference_library_service.dart';
 import '../../../core/l10n/l10n_extensions.dart';
 import '../../../core/theme/theme_extensions.dart';
@@ -21,60 +22,42 @@ class DirectorRefManager extends StatefulWidget {
 }
 
 class _DirectorRefManagerState extends State<DirectorRefManager> {
-  List<SavedDirectorRef> _savedRefs = [];
-  bool _libraryLoaded = false;
-
   @override
   void initState() {
     super.initState();
-    _loadLibrary();
-  }
-
-  String get _libraryPath =>
-      context.read<PathService>().referenceLibraryFilePath;
-
-  Future<void> _loadLibrary() async {
-    final library = await ReferenceLibraryService.load(_libraryPath);
-    if (mounted) {
-      setState(() {
-        _savedRefs = library.directorRefs;
-        _libraryLoaded = true;
-      });
-    }
+    context.read<ReferenceLibraryNotifier>().ensureLoaded();
   }
 
   Future<void> _saveToLibrary(DirectorReference ref) async {
     final name = await _promptForName(context, context.l.refSaveReference);
-    if (name == null || name.isEmpty) return;
+    if (name == null || name.isEmpty || !mounted) return;
 
     final saved = SavedDirectorRef(
       name: name,
       reference: ref,
       savedAt: DateTime.now(),
     );
-
-    final library = await ReferenceLibraryService.load(_libraryPath);
-    library.directorRefs = [...library.directorRefs, saved];
-    await ReferenceLibraryService.save(_libraryPath, library);
-    setState(() => _savedRefs = library.directorRefs);
+    final ok =
+        await context.read<ReferenceLibraryNotifier>().addDirectorRef(saved);
+    if (!ok && mounted) showLibraryReadOnlySnackBar(context);
   }
 
-  Future<void> _deleteSaved(int index) async {
-    final library = await ReferenceLibraryService.load(_libraryPath);
-    library.directorRefs = List.from(library.directorRefs)..removeAt(index);
-    await ReferenceLibraryService.save(_libraryPath, library);
-    setState(() => _savedRefs = library.directorRefs);
+  Future<void> _deleteSaved(SavedDirectorRef saved) async {
+    final ok = await context
+        .read<ReferenceLibraryNotifier>()
+        .removeDirectorRef(saved.id);
+    if (!ok && mounted) showLibraryReadOnlySnackBar(context);
   }
 
-  Future<void> _reorderSaved(int oldIndex, int newIndex) async {
+  Future<void> _reorderSaved(
+      List<SavedDirectorRef> shown, int oldIndex, int newIndex) async {
     if (newIndex > oldIndex) newIndex--;
-    final reordered = List<SavedDirectorRef>.from(_savedRefs);
-    final item = reordered.removeAt(oldIndex);
-    reordered.insert(newIndex, item);
-    final library = await ReferenceLibraryService.load(_libraryPath);
-    library.directorRefs = reordered;
-    await ReferenceLibraryService.save(_libraryPath, library);
-    setState(() => _savedRefs = reordered);
+    final ids = shown.map((r) => r.id).toList();
+    final id = ids.removeAt(oldIndex);
+    final ok = await context.read<ReferenceLibraryNotifier>().moveDirectorRef(
+        id,
+        beforeId: newIndex < ids.length ? ids[newIndex] : null);
+    if (!ok && mounted) showLibraryReadOnlySnackBar(context);
   }
 
   Future<void> _loadSaved(SavedDirectorRef saved) async {
@@ -142,6 +125,7 @@ class _DirectorRefManagerState extends State<DirectorRefManager> {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
+    final library = context.watch<ReferenceLibraryNotifier>();
     return Consumer<DirectorRefNotifier>(
       builder: (context, notifier, _) {
         final refs = notifier.references;
@@ -208,9 +192,9 @@ class _DirectorRefManagerState extends State<DirectorRefManager> {
 
             // Reference grid
             Expanded(
-              child: refs.isEmpty && _savedRefs.isEmpty
+              child: refs.isEmpty && library.directorRefs.isEmpty
                   ? _buildEmptyState(context)
-                  : _buildGrid(context, notifier, refs),
+                  : _buildGrid(context, library.directorRefs, library, notifier, refs),
             ),
           ],
         );
@@ -267,7 +251,7 @@ class _DirectorRefManagerState extends State<DirectorRefManager> {
     );
   }
 
-  Widget _buildGrid(BuildContext context, DirectorRefNotifier notifier,
+  Widget _buildGrid(BuildContext context, List<SavedDirectorRef> saved, ReferenceLibraryNotifier library, DirectorRefNotifier notifier,
       List<DirectorReference> refs) {
     final t = context.t;
     final caps = context.select<GenerationNotifier?, NaiCaps>(
@@ -312,8 +296,10 @@ class _DirectorRefManagerState extends State<DirectorRefManager> {
             ),
           ),
 
+          const SizedBox(height: 16),
+          const ReferenceLibraryStatusBanner(),
           // Saved Library Section
-          if (_libraryLoaded && _savedRefs.isNotEmpty) ...[
+          if (library.isLoaded && saved.isNotEmpty) ...[
             const SizedBox(height: 24),
             Divider(height: 1, color: t.textMinimal),
             const SizedBox(height: 16),
@@ -332,21 +318,21 @@ class _DirectorRefManagerState extends State<DirectorRefManager> {
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 buildDefaultDragHandles: false,
-                itemCount: _savedRefs.length,
-                onReorder: _reorderSaved,
+                itemCount: saved.length,
+                onReorder: (o, n) => _reorderSaved(saved, o, n),
                 proxyDecorator: (child, index, animation) => Material(
                   color: Colors.transparent,
                   elevation: 4,
                   child: child,
                 ),
                 itemBuilder: (context, idx) {
-                  final saved = _savedRefs[idx];
+                  final entry = saved[idx];
                   return _SavedRefCard(
-                    key: ValueKey(saved.name + idx.toString()),
-                    saved: saved,
+                    key: ValueKey(entry.id),
+                    saved: entry,
                     index: idx,
-                    onLoad: () => _loadSaved(saved),
-                    onDelete: () => _deleteSaved(idx),
+                    onLoad: () => _loadSaved(entry),
+                    onDelete: () => _deleteSaved(entry),
                   );
                 },
               ),

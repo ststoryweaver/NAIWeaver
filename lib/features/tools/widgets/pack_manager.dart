@@ -8,9 +8,9 @@ import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 import '../../../core/l10n/l10n_extensions.dart';
 import '../../../core/services/pack_service.dart';
-import '../../../core/services/path_service.dart';
-import '../../../core/services/preferences_service.dart';
 import '../../../core/services/reference_library_service.dart';
+import '../../../core/services/preferences_service.dart';
+import '../../../core/providers/reference_library_notifier.dart';
 import '../../../core/theme/theme_extensions.dart';
 import '../../../core/theme/vision_tokens.dart';
 import '../../../core/utils/app_snackbar.dart';
@@ -117,7 +117,7 @@ class _PackManagerState extends State<PackManager> {
   Future<void> _showExportDialog(BuildContext context) async {
     final gen = context.read<GenerationNotifier>();
     final wildcard = context.read<WildcardNotifier>();
-    final libPath = context.read<PathService>().referenceLibraryFilePath;
+    final referenceLibrary = context.read<ReferenceLibraryNotifier>();
 
     // Portable backup data sourced from in-memory providers / prefs.
     final characterPresets = gen.state.characterPresets;
@@ -130,7 +130,8 @@ class _PackManagerState extends State<PackManager> {
     // Load current data
     final presets = await PresetStorage.loadPresets(gen.presetsFilePath);
     final styles = await StyleStorage.loadStyles(gen.stylesFilePath);
-    final library = await ReferenceLibraryService.load(libPath);
+    await referenceLibrary.ensureLoaded();
+    final library = referenceLibrary.snapshot;
 
     // Load wildcard files
     final wcDir = Directory(wildcard.wildcardDir);
@@ -802,7 +803,7 @@ class _ImportDialogState extends State<_ImportDialog> {
     try {
       final gen = context.read<GenerationNotifier>();
       final wildcard = context.read<WildcardNotifier>();
-      final pathService = context.read<PathService>();
+      final referenceLibrary = context.read<ReferenceLibraryNotifier>();
       // Capture remaining notifiers before any await to avoid using
       // BuildContext across async gaps.
       final themeNotifier = context.read<ThemeNotifier>();
@@ -853,30 +854,15 @@ class _ImportDialogState extends State<_ImportDialog> {
 
       // Import saved references (replace existing by name)
       if (_selectedSavedRefs.isNotEmpty || _selectedSavedVibes.isNotEmpty) {
-        final libPath = pathService.referenceLibraryFilePath;
-        final library = await ReferenceLibraryService.load(libPath);
-
-        for (final i in _selectedSavedRefs) {
-          final ref = widget.contents.savedRefs[i];
-          final existingIndex = library.directorRefs.indexWhere((r) => r.name == ref.name);
-          if (existingIndex >= 0) {
-            library.directorRefs[existingIndex] = ref;
-          } else {
-            library.directorRefs.add(ref);
-          }
-        }
-
-        for (final i in _selectedSavedVibes) {
-          final vibe = widget.contents.savedVibes[i];
-          final existingIndex = library.vibeTransfers.indexWhere((v) => v.name == vibe.name);
-          if (existingIndex >= 0) {
-            library.vibeTransfers[existingIndex] = vibe;
-          } else {
-            library.vibeTransfers.add(vibe);
-          }
-        }
-
-        await ReferenceLibraryService.save(libPath, library);
+        final ok = await referenceLibrary.importEntries(
+          refs: [for (final i in _selectedSavedRefs) widget.contents.savedRefs[i]],
+          vibes: [
+            for (final i in _selectedSavedVibes) widget.contents.savedVibes[i]
+          ],
+        );
+        // Refused only when the stored library is unreadable; fail loudly
+        // rather than report a successful import that was never saved.
+        if (!ok) throw StateError(referenceLibrary.loadError.toString());
       }
 
       // Import character presets (merge by id)

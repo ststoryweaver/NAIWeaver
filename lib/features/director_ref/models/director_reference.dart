@@ -136,9 +136,11 @@ class DirectorReference {
     );
   }
 
-  Map<String, dynamic> toJson() => {
+  /// [includeImage] = false leaves out `originalImageBytes`, for stores that
+  /// keep the image in a file of its own (the native reference library).
+  Map<String, dynamic> toJson({bool includeImage = true}) => {
         'id': id,
-        'originalImageBytes': base64Encode(originalImageBytes),
+        if (includeImage) 'originalImageBytes': base64Encode(originalImageBytes),
         'type': type.name,
         'strength': strength,
         'fidelity': fidelity,
@@ -146,7 +148,10 @@ class DirectorReference {
         'enabled': enabled,
       };
 
-  factory DirectorReference.fromJson(Map<String, dynamic> json) {
+  /// [imageBytes] supplies the image when the JSON was written without it
+  /// (`toJson(includeImage: false)`).
+  factory DirectorReference.fromJson(Map<String, dynamic> json,
+      {Uint8List? imageBytes}) {
     final typeStr = json['type'] as String? ?? 'character';
     final type = DirectorReferenceType.values.firstWhere(
       (t) => t.name == typeStr,
@@ -154,7 +159,8 @@ class DirectorReference {
     );
     return DirectorReference(
       id: json['id'] as String? ?? 'ref_0',
-      originalImageBytes: base64Decode(json['originalImageBytes'] as String),
+      originalImageBytes:
+          imageBytes ?? base64Decode(json['originalImageBytes'] as String),
       processedBase64: '', // Re-derived on load via ReferenceImageProcessor
       type: type,
       strength: (json['strength'] as num?)?.toDouble() ?? 0.6,

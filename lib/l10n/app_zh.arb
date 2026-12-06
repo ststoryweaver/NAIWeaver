@@ -463,6 +463,9 @@
   "refPickImage": "选择图片",
   "refBrowseFiles": "浏览文件",
   "refNoSavedRefs": "暂无已保存的参考",
+  "refLibraryUnreadable": "无法读取已保存的参考库，本次会话中的更改不会被保存。备份位置：{path}",
+  "refLibraryUnreadableNoBackup": "无法读取已保存的参考库，本次会话中的更改不会被保存。",
+  "refLibrarySaveFailed": "无法保存参考库：{error}",
 
   "packTitle": "NAIWeaver 资源包",
   "packDesc": "将预设、风格、随机提示词导出/导入为 .vpack 文件。",

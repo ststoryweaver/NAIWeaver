@@ -40,17 +40,23 @@ class VibeTransfer {
     );
   }
 
-  Map<String, dynamic> toJson() => {
+  /// [includeImage] = false leaves out `originalImageBytes`, for stores that
+  /// keep the image in a file of its own (the native reference library).
+  Map<String, dynamic> toJson({bool includeImage = true}) => {
         'id': id,
-        'originalImageBytes': base64Encode(originalImageBytes),
+        if (includeImage) 'originalImageBytes': base64Encode(originalImageBytes),
         'vibeVectorBase64': vibeVectorBase64,
         'strength': strength,
         'infoExtracted': infoExtracted,
         'enabled': enabled,
       };
 
-  factory VibeTransfer.fromJson(Map<String, dynamic> json) {
-    final originalBytes = base64Decode(json['originalImageBytes'] as String);
+  /// [imageBytes] supplies the image when the JSON was written without it
+  /// (`toJson(includeImage: false)`).
+  factory VibeTransfer.fromJson(Map<String, dynamic> json,
+      {Uint8List? imageBytes}) {
+    final originalBytes =
+        imageBytes ?? base64Decode(json['originalImageBytes'] as String);
     return VibeTransfer(
       id: json['id'] as String? ?? 'vibe_0',
       originalImageBytes: originalBytes,

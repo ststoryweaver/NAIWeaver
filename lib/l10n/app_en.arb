@@ -463,6 +463,11 @@
   "refPickImage": "PICK IMAGE",
   "refBrowseFiles": "BROWSE FILES",
   "refNoSavedRefs": "NO SAVED REFERENCES",
+  "refLibraryUnreadable": "The saved library could not be read, so changes to it won't be saved this session. A backup was kept at {path}",
+  "@refLibraryUnreadable": { "placeholders": {"path": {"type": "String"}} },
+  "refLibraryUnreadableNoBackup": "The saved library could not be read, so changes to it won't be saved this session.",
+  "refLibrarySaveFailed": "Could not save the reference library: {error}",
+  "@refLibrarySaveFailed": { "placeholders": {"error": {"type": "String"}} },
 
   "packTitle": "NAIWEAVER PACKS",
   "packDesc": "Export and import presets, styles, and wildcards as .vpack files.",

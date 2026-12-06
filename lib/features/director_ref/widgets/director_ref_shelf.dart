@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/l10n/l10n_extensions.dart';
-import '../../../core/services/path_service.dart';
+import '../../../core/providers/reference_library_notifier.dart';
 import '../../../core/services/reference_library_service.dart';
 import '../../../core/theme/theme_extensions.dart';
 import '../../../core/utils/responsive.dart';
@@ -248,24 +248,10 @@ class SavedRefsSheet extends StatefulWidget {
 }
 
 class _SavedRefsSheetState extends State<SavedRefsSheet> {
-  List<SavedDirectorRef> _savedRefs = [];
-  bool _loading = true;
-
   @override
   void initState() {
     super.initState();
-    _loadLibrary();
-  }
-
-  Future<void> _loadLibrary() async {
-    final path = context.read<PathService>().referenceLibraryFilePath;
-    final library = await ReferenceLibraryService.load(path);
-    if (mounted) {
-      setState(() {
-        _savedRefs = library.directorRefs;
-        _loading = false;
-      });
-    }
+    context.read<ReferenceLibraryNotifier>().ensureLoaded();
   }
 
   @override
@@ -273,6 +259,8 @@ class _SavedRefsSheetState extends State<SavedRefsSheet> {
     final t = context.t;
     final l = context.l;
     final mobile = isMobile(context);
+    final library = context.watch<ReferenceLibraryNotifier>();
+    final savedRefs = library.directorRefs;
 
     return Container(
       constraints: BoxConstraints(
@@ -335,7 +323,7 @@ class _SavedRefsSheetState extends State<SavedRefsSheet> {
                         await widget.onBrowseFiles!();
                       },
                     ),
-                  if (_savedRefs.isNotEmpty)
+                  if (savedRefs.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 4),
                       child: Divider(color: t.borderSubtle, height: 1),
@@ -344,12 +332,12 @@ class _SavedRefsSheetState extends State<SavedRefsSheet> {
               ),
             ),
           // Content
-          if (_loading)
+          if (!library.isLoaded)
             Padding(
               padding: const EdgeInsets.all(24),
               child: CircularProgressIndicator(strokeWidth: 2, color: t.textMinimal),
             )
-          else if (_savedRefs.isEmpty)
+          else if (savedRefs.isEmpty)
             Padding(
               padding: const EdgeInsets.all(24),
               child: Text(
@@ -366,9 +354,9 @@ class _SavedRefsSheetState extends State<SavedRefsSheet> {
               child: ListView.builder(
                 shrinkWrap: true,
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                itemCount: _savedRefs.length,
+                itemCount: savedRefs.length,
                 itemBuilder: (context, index) {
-                  final saved = _savedRefs[index];
+                  final saved = savedRefs[index];
                   return _SavedRefTile(
                     saved: saved,
                     onTap: () {

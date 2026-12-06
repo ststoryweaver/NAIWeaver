@@ -2566,6 +2566,24 @@ abstract class AppLocalizations {
   /// **'NO SAVED REFERENCES'**
   String get refNoSavedRefs;
 
+  /// No description provided for @refLibraryUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'The saved library could not be read, so changes to it won\'t be saved this session. A backup was kept at {path}'**
+  String refLibraryUnreadable(String path);
+
+  /// No description provided for @refLibraryUnreadableNoBackup.
+  ///
+  /// In en, this message translates to:
+  /// **'The saved library could not be read, so changes to it won\'t be saved this session.'**
+  String get refLibraryUnreadableNoBackup;
+
+  /// No description provided for @refLibrarySaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the reference library: {error}'**
+  String refLibrarySaveFailed(String error);
+
   /// No description provided for @packTitle.
   ///
   /// In en, this message translates to:

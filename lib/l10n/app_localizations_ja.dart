@@ -1325,6 +1325,20 @@ class AppLocalizationsJa extends AppLocalizations {
   String get refNoSavedRefs => '保存されたリファレンスがありません';
 
   @override
+  String refLibraryUnreadable(String path) {
+    return '保存済みライブラリを読み込めなかったため、このセッションでの変更は保存されません。バックアップ: $path';
+  }
+
+  @override
+  String get refLibraryUnreadableNoBackup =>
+      '保存済みライブラリを読み込めなかったため、このセッションでの変更は保存されません。';
+
+  @override
+  String refLibrarySaveFailed(String error) {
+    return 'リファレンスライブラリを保存できませんでした: $error';
+  }
+
+  @override
   String get packTitle => 'NAIWEAVERパック';
 
   @override
