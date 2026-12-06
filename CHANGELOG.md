@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### New
+- **Precise Reference on V5.** NovelAI enabled Precise Reference for V5 Full and Curated on 2026-11-24, and it now works there. V5 adds an **Outfit** reference type and a **Prefer same outfit** switch for Character and Character & Style references; Strength runs up to 5.0 and there is no Fidelity slider (V5 has none). Reference images are cover-cropped to V5's ~1 MP buckets, the same way the NovelAI site does it. V4.5 behaves as before: Outfit references are kept but not sent there, and strengths above 1 are capped at 1. NovelAI does not support references for V5 inpainting yet, so V5 Full inpainting sends none; V5 Curated inpainting (which runs on V4.5 Curated) still uses them. Cost is 5 Anlas per reference per image, Opus included.
+
+### Fixes
+- **Images with non-English punctuation, Japanese/Chinese text or emoji in the prompt are saved again.** Since 0.9.3 a single em dash, curly quote, CJK character or emoji anywhere in the prompt, negative or character prompts made the save fail silently, so auto-save appeared to skip images "when the prompt is too long" (long prompts were just likelier to contain one). Metadata now stores such text correctly, a save that still fails falls back to the plain image and shows an error instead of failing silently, and prompt-based filenames are cut by bytes so long Japanese/Chinese prompts stay under Android's and Linux's 255-byte filename limit.
+- **Enhance, background-removal and upscale results no longer overwrite older ones.** Their filenames only had the time of day, so a result saved at the same time on a later day replaced the earlier file. Names now include the date and milliseconds, and a free name is picked if one is taken.
+- Loading a preset or session whose reference images include an undecodable one no longer drops every reference.
+
 ## v0.9.6
 
 ### New
