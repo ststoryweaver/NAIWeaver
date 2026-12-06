@@ -1418,16 +1418,27 @@ class GenerationNotifier extends ChangeNotifier {
 
       final filePath = await uniqueFilePath(directory.path, target.base, 'png');
 
-      final bytesWithMetadata = await compute(injectMetadata, {
-        'bytes': bytes,
-        'metadata': metadata,
-      });
+      // Losing the app's extra metadata is better than losing the image:
+      // NovelAI's bytes already carry its own Comment record.
+      Uint8List bytesWithMetadata;
+      try {
+        bytesWithMetadata = await compute(injectMetadata, {
+          'bytes': bytes,
+          'metadata': metadata,
+        });
+      } catch (e) {
+        debugPrint('Metadata injection failed, saving raw image: $e');
+        bytesWithMetadata = bytes;
+      }
 
       final file = File(filePath);
       await file.writeAsBytes(bytesWithMetadata);
       return file;
     } catch (e) {
+      // Used to be debugPrint only, so a failed auto-save was invisible.
       debugPrint("Save error: $e");
+      _state = _state.copyWith(errorMessage: 'SAVE FAILED: $e');
+      notifyListeners();
       return null;
     }
   }

@@ -24,16 +24,45 @@ final RegExp _trailingDotsSpaces = RegExp(r'[. ]+$');
 /// the output directory, ` s-<seed>`, and `_(n).png` suffixes are added.
 const int naiFilenamePromptMaxLength = 100;
 
+/// Byte budget for the prompt portion when truncating. Android and Linux
+/// (ext4/f2fs) cap a filename at 255 *bytes*; 100 CJK characters are 300
+/// UTF-8 bytes, which made every save of such a prompt fail. ASCII prompts
+/// hit the 100-character limit first, so their names are unchanged.
+const int naiFilenamePromptMaxBytes = 150;
+
 /// Makes [text] safe to use as (part of) a filename: trims it, replaces each
 /// Windows-illegal character with one `_`, optionally truncates to
 /// [maxLength], and strips trailing dots/spaces. Shared by the NAI-style
 /// default name below and the custom pattern expander (issue #27).
 String naiSanitizeForFilename(String text, {int? maxLength}) {
   var sanitized = text.trim().replaceAll(_illegalChars, '_');
-  if (maxLength != null && sanitized.length > maxLength) {
-    sanitized = sanitized.substring(0, maxLength);
+  if (maxLength != null) {
+    sanitized = _truncate(sanitized, maxLength, naiFilenamePromptMaxBytes);
   }
   return sanitized.replaceAll(_trailingDotsSpaces, '');
+}
+
+/// Cuts [s] to at most [maxUnits] UTF-16 code units and [maxBytes] UTF-8
+/// bytes, never splitting a surrogate pair.
+String _truncate(String s, int maxUnits, int maxBytes) {
+  var units = 0;
+  var bytes = 0;
+  final out = StringBuffer();
+  for (final rune in s.runes) {
+    final u = rune > 0xFFFF ? 2 : 1;
+    final b = rune < 0x80
+        ? 1
+        : rune < 0x800
+            ? 2
+            : rune < 0x10000
+                ? 3
+                : 4;
+    if (units + u > maxUnits || bytes + b > maxBytes) break;
+    units += u;
+    bytes += b;
+    out.writeCharCode(rune);
+  }
+  return out.toString();
 }
 
 /// Returns `<sanitized prompt> s-<seed>` for use as a filename base (no
