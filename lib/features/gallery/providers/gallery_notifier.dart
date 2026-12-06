@@ -4,6 +4,7 @@ import 'package:flutter/painting.dart';
 import 'package:path/path.dart' as p;
 import '../../../core/services/preferences_service.dart';
 import '../../../core/utils/image_utils.dart';
+import '../../../core/utils/unique_file_path.dart';
 import '../../tools/canvas/services/canvas_gallery_service.dart';
 import '../models/gallery_album.dart';
 import '../services/album_service.dart';
@@ -333,9 +334,17 @@ class GalleryNotifier extends ChangeNotifier {
     _indexMetadataForItem(newItem);
   }
 
+  /// A path for [filename] in the output directory that does not overwrite
+  /// an existing file (`name_(2).png`, …).
+  Future<String> _freeOutputPath(String filename) {
+    final ext = p.extension(filename);
+    return uniqueFilePath(outputDir, p.basenameWithoutExtension(filename),
+        ext.isEmpty ? 'png' : ext.substring(1));
+  }
+
   /// Save an ML-processed result (BG removal, upscale) to the output directory.
   Future<void> saveMLResult(Uint8List bytes, String filename) async {
-    final destPath = p.join(outputDir, filename);
+    final destPath = await _freeOutputPath(filename);
     final file = File(destPath);
     await file.writeAsBytes(bytes);
     addFile(file, DateTime.now());
@@ -351,7 +360,7 @@ class GalleryNotifier extends ChangeNotifier {
       });
       if (result != null) finalBytes = result;
     }
-    final destPath = p.join(outputDir, filename);
+    final destPath = await _freeOutputPath(filename);
     final file = File(destPath);
     await file.writeAsBytes(finalBytes);
     addFile(file, DateTime.now());
