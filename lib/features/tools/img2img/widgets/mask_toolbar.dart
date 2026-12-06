@@ -56,13 +56,14 @@ class _MaskToolbarState extends State<MaskToolbar> {
               // Undo
               IconButton(
                 icon: Icon(Icons.undo, size: 16, color: t.textTertiary),
-                onPressed: notifier.hasMask ? notifier.undoLastStroke : null,
+                onPressed: notifier.canUndoMask ? notifier.undoLastStroke : null,
                 tooltip: 'Undo stroke',
                 splashRadius: 16,
               ),
               // Clear
               IconButton(
                 icon: Icon(Icons.delete_outline, size: 16, color: t.textTertiary),
+                // Undoable: Undo restores the cleared mask.
                 onPressed: notifier.hasMask ? notifier.clearMask : null,
                 tooltip: 'Clear mask',
                 splashRadius: 16,
