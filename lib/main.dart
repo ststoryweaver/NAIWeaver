@@ -16,7 +16,9 @@ import 'package:window_manager/window_manager.dart';
 
 import 'core/l10n/locale_notifier.dart';
 import 'core/l10n/l10n_extensions.dart';
+import 'core/providers/reference_library_notifier.dart';
 import 'core/services/path_service.dart';
+import 'core/services/reference_library_service.dart';
 import 'core/services/preferences_service.dart';
 import 'core/services/app_window_listener.dart';
 import 'core/services/update_service.dart';
@@ -82,6 +84,10 @@ void main() {
   final preferencesService = PreferencesService(prefs, secureStorage);
   await preferencesService.migrateApiKey();
   CascadeNotifier? cascadeNotifier;
+  // Created up front (not lazily by its provider) so the window-close hook can
+  // flush its write queue. Loading still happens on first use.
+  final referenceLibrary = ReferenceLibraryNotifier(
+      ReferenceLibraryStorage.forBaseDir(paths.baseDir));
 
   // Restore window state on desktop
   if (!kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
@@ -117,7 +123,10 @@ void main() {
     await windowManager.setPreventClose(true);
     windowManager.addListener(AppWindowListener(
       preferencesService,
-      flushPendingWrites: () => cascadeNotifier?.flushPreviews() ?? Future.value(),
+      flushPendingWrites: () => Future.wait([
+        cascadeNotifier?.flushPreviews() ?? Future.value(),
+        referenceLibrary.flush(),
+      ]),
     ));
   }
 
@@ -194,6 +203,9 @@ void main() {
         ),
         ChangeNotifierProvider(
           create: (_) => VibeTransferNotifier(),
+        ),
+        ChangeNotifierProvider<ReferenceLibraryNotifier>.value(
+          value: referenceLibrary,
         ),
         ChangeNotifierProvider(
           create: (_) => DirectorToolsNotifier(),

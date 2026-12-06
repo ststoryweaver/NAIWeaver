@@ -1356,6 +1356,41 @@ class AppLocalizationsEn extends AppLocalizations {
   String get refNoSavedRefs => 'NO SAVED REFERENCES';
 
   @override
+  String refLibraryUnreadable(String path) {
+    return 'The saved library could not be read, so changes to it won\'t be saved this session. A backup was kept at $path';
+  }
+
+  @override
+  String get refLibraryUnreadableNoBackup =>
+      'The saved library could not be read, so changes to it won\'t be saved this session.';
+
+  @override
+  String refLibrarySaveFailed(String error) {
+    return 'Could not save the reference library: $error';
+  }
+
+  @override
+  String get refExportImage => 'Export original image';
+
+  @override
+  String get refSearchHint => 'Search name or tag';
+
+  @override
+  String get refClearFilters => 'Clear search and tag filters';
+
+  @override
+  String get refNoMatches => 'Nothing matches this search';
+
+  @override
+  String get refEditSaved => 'EDIT NAME & TAGS';
+
+  @override
+  String get refTagsLabel => 'TAGS';
+
+  @override
+  String get refAddTagHint => 'Add tags, separated by commas or Enter';
+
+  @override
   String get packTitle => 'NAIWEAVER PACKS';
 
   @override

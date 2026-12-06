@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 import '../../../core/widgets/model_gate.dart';
 import '../../../core/utils/file_picker_helper.dart';
@@ -6,9 +5,10 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/l10n/l10n_extensions.dart';
-import '../../../core/services/path_service.dart';
+import '../../../core/providers/reference_library_notifier.dart';
 import '../../../core/services/reference_library_service.dart';
 import '../../../core/theme/theme_extensions.dart';
+import '../../../core/widgets/reference_library_widgets.dart';
 import '../../../core/utils/responsive.dart';
 import '../models/director_reference.dart';
 import '../providers/director_ref_notifier.dart';
@@ -248,139 +248,159 @@ class SavedRefsSheet extends StatefulWidget {
 }
 
 class _SavedRefsSheetState extends State<SavedRefsSheet> {
-  List<SavedDirectorRef> _savedRefs = [];
-  bool _loading = true;
+  final LibraryFilter _filter = LibraryFilter();
 
   @override
   void initState() {
     super.initState();
-    _loadLibrary();
+    context.read<ReferenceLibraryNotifier>().ensureLoaded();
+    _filter.addListener(_onFilterChanged);
   }
 
-  Future<void> _loadLibrary() async {
-    final path = context.read<PathService>().referenceLibraryFilePath;
-    final library = await ReferenceLibraryService.load(path);
-    if (mounted) {
-      setState(() {
-        _savedRefs = library.directorRefs;
-        _loading = false;
-      });
-    }
+  @override
+  void dispose() {
+    _filter.dispose();
+    super.dispose();
   }
+
+  void _onFilterChanged() => setState(() {});
 
   @override
   Widget build(BuildContext context) {
     final t = context.t;
     final l = context.l;
     final mobile = isMobile(context);
+    final library = context.watch<ReferenceLibraryNotifier>();
+    final allRefs = library.directorRefs;
+    final available = tagsInUse(allRefs.map((r) => r.tags));
+    final requiredTags = _filter.effectiveTags(available);
+    final savedRefs =
+        allRefs.where((r) => r.matches(_filter.query, requiredTags)).toList();
+    final media = MediaQuery.of(context);
 
-    return Container(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.of(context).size.height * 0.4,
-      ),
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).padding.bottom),
-      decoration: BoxDecoration(
-        color: t.surfaceHigh,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Handle bar
-          Padding(
-            padding: const EdgeInsets.only(top: 8, bottom: 4),
-            child: Container(
-              width: 32,
-              height: 3,
-              decoration: BoxDecoration(
-                color: t.borderMedium,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ),
-          // Title
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Text(
-              l.refSavedSection,
-              style: TextStyle(
-                fontWeight: FontWeight.w900,
-                fontSize: t.fontSize(mobile ? 10 : 8),
-                letterSpacing: 2,
-                color: t.textPrimary,
-              ),
-            ),
-          ),
-          // Picker actions (when caller wired them up)
-          if (widget.onPickImage != null || widget.onBrowseFiles != null)
+    return Padding(
+      // Lift the sheet above the keyboard while searching.
+      padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
+      child: Container(
+        constraints: BoxConstraints(
+          // Taller once there is a library worth searching.
+          maxHeight: media.size.height * (allRefs.length > 8 ? 0.6 : 0.4),
+        ),
+        padding: EdgeInsets.only(bottom: MediaQuery.of(context).padding.bottom),
+        decoration: BoxDecoration(
+          color: t.surfaceHigh,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Handle bar
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-              child: Column(
-                children: [
-                  if (widget.onPickImage != null)
-                    _SavedRefActionTile(
-                      icon: Icons.add_photo_alternate_outlined,
-                      label: l.refPickImage,
-                      onTap: () async {
-                        Navigator.pop(context);
-                        await widget.onPickImage!();
-                      },
-                    ),
-                  if (widget.onBrowseFiles != null)
-                    _SavedRefActionTile(
-                      icon: Icons.folder_open,
-                      label: l.refBrowseFiles,
-                      onTap: () async {
-                        Navigator.pop(context);
-                        await widget.onBrowseFiles!();
-                      },
-                    ),
-                  if (_savedRefs.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      child: Divider(color: t.borderSubtle, height: 1),
-                    ),
-                ],
-              ),
-            ),
-          // Content
-          if (_loading)
-            Padding(
-              padding: const EdgeInsets.all(24),
-              child: CircularProgressIndicator(strokeWidth: 2, color: t.textMinimal),
-            )
-          else if (_savedRefs.isEmpty)
-            Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(
-                l.refNoSavedRefs,
-                style: TextStyle(
-                  color: t.textDisabled,
-                  fontSize: t.fontSize(9),
-                  letterSpacing: 1,
+              padding: const EdgeInsets.only(top: 8, bottom: 4),
+              child: Container(
+                width: 32,
+                height: 3,
+                decoration: BoxDecoration(
+                  color: t.borderMedium,
+                  borderRadius: BorderRadius.circular(2),
                 ),
               ),
-            )
-          else
-            Flexible(
-              child: ListView.builder(
-                shrinkWrap: true,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                itemCount: _savedRefs.length,
-                itemBuilder: (context, index) {
-                  final saved = _savedRefs[index];
-                  return _SavedRefTile(
-                    saved: saved,
-                    onTap: () {
-                      widget.onLoad(saved);
-                      Navigator.pop(context);
-                    },
-                  );
-                },
+            ),
+            // Title
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Text(
+                l.refSavedSection,
+                style: TextStyle(
+                  fontWeight: FontWeight.w900,
+                  fontSize: t.fontSize(mobile ? 10 : 8),
+                  letterSpacing: 2,
+                  color: t.textPrimary,
+                ),
               ),
             ),
-          SizedBox(height: MediaQuery.of(context).padding.bottom + 8),
-        ],
+            // Picker actions (when caller wired them up)
+            if (widget.onPickImage != null || widget.onBrowseFiles != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+                child: Column(
+                  children: [
+                    if (widget.onPickImage != null)
+                      _SavedRefActionTile(
+                        icon: Icons.add_photo_alternate_outlined,
+                        label: l.refPickImage,
+                        onTap: () async {
+                          Navigator.pop(context);
+                          await widget.onPickImage!();
+                        },
+                      ),
+                    if (widget.onBrowseFiles != null)
+                      _SavedRefActionTile(
+                        icon: Icons.folder_open,
+                        label: l.refBrowseFiles,
+                        onTap: () async {
+                          Navigator.pop(context);
+                          await widget.onBrowseFiles!();
+                        },
+                      ),
+                    if (allRefs.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Divider(color: t.borderSubtle, height: 1),
+                      ),
+                  ],
+                ),
+              ),
+            if (allRefs.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                child: LibraryFilterBar(
+                  filter: _filter,
+                  availableTags: available,
+                  shown: savedRefs.length,
+                  total: allRefs.length,
+                  accent: t.accentRefCharacter,
+                ),
+              ),
+            // Content
+            if (!library.isLoaded)
+              Padding(
+                padding: const EdgeInsets.all(24),
+                child: CircularProgressIndicator(strokeWidth: 2, color: t.textMinimal),
+              )
+            else if (savedRefs.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  allRefs.isEmpty ? l.refNoSavedRefs : l.refNoMatches,
+                  style: TextStyle(
+                    color: t.textDisabled,
+                    fontSize: t.fontSize(9),
+                    letterSpacing: 1,
+                  ),
+                ),
+              )
+            else
+              Flexible(
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  itemCount: savedRefs.length,
+                  itemBuilder: (context, index) {
+                    final saved = savedRefs[index];
+                    return _SavedRefTile(
+                      saved: saved,
+                      onTap: () {
+                        widget.onLoad(saved);
+                        Navigator.pop(context);
+                      },
+                    );
+                  },
+                ),
+              ),
+            SizedBox(height: MediaQuery.of(context).padding.bottom + 8),
+          ],
+        ),
       ),
     );
   }
@@ -398,17 +418,18 @@ class _SavedRefTile extends StatelessWidget {
     final mobile = isMobile(context);
     final ref = saved.reference;
 
-    Widget? preview;
-    if (ref.processedBase64.isNotEmpty) {
-      try {
-        preview = Image.memory(
-          base64Decode(ref.processedBase64),
-          width: mobile ? 36 : 28,
-          height: mobile ? 36 : 28,
-          fit: BoxFit.cover,
-        );
-      } catch (_) {}
-    }
+    // Saved references never carry processedBase64 (it is re-derived when
+    // loaded), so the old preview was always the placeholder icon. Show the
+    // original, decoded at thumbnail size.
+    final preview = Image(
+      image: ResizeImage(MemoryImage(ref.originalImageBytes),
+          width: 96, policy: ResizeImagePolicy.fit),
+      width: mobile ? 36 : 28,
+      height: mobile ? 36 : 28,
+      fit: BoxFit.cover,
+      errorBuilder: (_, _, _) =>
+          Icon(Icons.image, size: 14, color: t.accentRefCharacter),
+    );
 
     final typeLabel = switch (ref.type) {
       DirectorReferenceType.character => 'CHAR',
@@ -432,7 +453,7 @@ class _SavedRefTile extends StatelessWidget {
                 borderRadius: BorderRadius.circular(3),
               ),
               clipBehavior: Clip.antiAlias,
-              child: preview ?? Icon(Icons.image, size: 14, color: t.accentRefCharacter),
+              child: preview,
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -458,6 +479,7 @@ class _SavedRefTile extends StatelessWidget {
                       letterSpacing: 1,
                     ),
                   ),
+                  LibraryTagLine(tags: saved.tags),
                 ],
               ),
             ),
