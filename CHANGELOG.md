@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.9.7
 
 ### New
 - **Precise Reference on V5.** NovelAI enabled Precise Reference for V5 Full and Curated on 2026-11-24, and it now works there. V5 adds an **Outfit** reference type and a **Prefer same outfit** switch for Character and Character & Style references; Strength runs up to 5.0 and there is no Fidelity slider (V5 has none). Reference images are cover-cropped to V5's ~1 MP buckets, the same way the NovelAI site does it. V4.5 behaves as before: Outfit references are kept but not sent there, and strengths above 1 are capped at 1. NovelAI does not support references for V5 inpainting yet, so V5 Full inpainting sends none; V5 Curated inpainting (which runs on V4.5 Curated) still uses them. Vibes are never sent on V5, inpainting included, as the V5 notice says. Cost is 5 Anlas per reference per image, Opus included.
@@ -35,6 +35,14 @@
 ### Compatibility
 - **.vpack files exported from this version** store saved references and vibes as image files referenced by `@ref:` pointers. Version 0.9.6 and older skip those entries without a warning when importing such a pack, so import them with this version or newer.
 - **Going back to 0.9.6 or older** shows an empty saved reference library, because the library has moved to `reference_library/` and the old file was renamed. To get it back in the older version, rename `reference_library.json.migrated` to `reference_library.json` (changes made in this version are not in that file).
+
+### Under the hood
+- Full suite: **957 passed, 1 live API test skipped**; static analysis clean; Windows debug build verified locally. A desktop session against the live API (V4.5 and V5 generations, inpaints, saves) ran without errors. New regression coverage includes non-Latin-1 metadata and filenames, UTF-8/compressed PNG text chunks, V5 Precise Reference payloads and buckets, inpaint request bodies, Focused Inpaint crop/composite, reference library migration and corrupt-index handling, atomic writes with Windows file locks, and cursor-aware tag suggestions.
+
+### Known limitations
+- V5 Precise Reference captions (Outfit, Prefer same outfit) follow NovelAI's web client as mirrored by community clients; NovelAI's API docs have not been updated for them yet.
+- Touch-specific changes (inpaint toolbar layout, result-view pinch and press-and-hold, character fields on Android keyboards) still need physical-device confirmation.
+- SAM 2.1 segmentation's tensor mismatch ([#1](https://github.com/ststoryweaver/NAIWeaver/issues/1)) remains a known limitation.
 
 ## v0.9.6
 
