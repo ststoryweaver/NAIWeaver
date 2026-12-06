@@ -1,5 +1,8 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+import 'package:path/path.dart' as p;
+
 Future<String?> readFileString(String path) async {
   final f = File(path);
   if (!await f.exists()) return null;
@@ -16,27 +19,110 @@ Future<void> writeFileBytes(String path, List<int> bytes) =>
 
 int _tmpCounter = 0;
 
+/// Waits before each retry of a rename that Windows refused. Six attempts
+/// over about a second.
+const List<Duration> defaultRenameRetryDelays = [
+  Duration(milliseconds: 50),
+  Duration(milliseconds: 100),
+  Duration(milliseconds: 150),
+  Duration(milliseconds: 250),
+  Duration(milliseconds: 450),
+];
+
+/// Temp files older than this are leftovers from a crashed write (no write
+/// takes this long), so the next write to the same target removes them.
+const Duration staleTempAge = Duration(hours: 1);
+
+/// The last queued write per target path, so writes to one file run one at a
+/// time, in call order, and the last call wins.
+final Map<String, Future<void>> _writeQueue = {};
+
+/// Targets whose stale temp siblings were already swept this session.
+final Set<String> _swept = {};
+
 /// Writes [path] through a sibling temp file that is renamed over the target
 /// once fully flushed, so a crash or a failed write mid-way leaves the
 /// previous file intact instead of a truncated one. `File.rename` replaces an
 /// existing target on every platform Dart supports (MoveFileEx with
 /// REPLACE_EXISTING on Windows, rename(2) elsewhere).
 ///
-/// The temp name is unique per call so two overlapping writes to the same
-/// path never share (and corrupt) one temp file; the last rename wins.
+/// On Windows that replace fails ("Access is denied") while any other
+/// process has the target open, even read-only: OneDrive, Defender or a
+/// backup tool scanning it. Such a failure is usually momentary, so the
+/// rename is retried after each of [retryDelays]; if it still fails the temp
+/// file is removed and the error rethrown.
+///
+/// Writes to the same [path] are queued so they never overlap; the temp name
+/// is still unique per call (pid + counter) so another app instance never
+/// shares one.
+///
+/// [rename] replaces `File.rename` in tests.
 Future<void> writeFileAtomic(
-    String path, Future<void> Function(File tmp) write) async {
+  String path,
+  Future<void> Function(File tmp) write, {
+  @visibleForTesting Future<void> Function(File tmp, String path)? rename,
+  List<Duration> retryDelays = defaultRenameRetryDelays,
+}) {
+  final previous = _writeQueue[path] ?? Future<void>.value();
+  final result = previous.then((_) => _writeAtomicNow(
+      path, write, rename ?? (tmp, path) => tmp.rename(path), retryDelays));
+  final settled = result.then((_) {}, onError: (_) {});
+  _writeQueue[path] = settled;
+  // Drop the entry once nothing newer is queued behind it.
+  settled.then((_) {
+    if (identical(_writeQueue[path], settled)) _writeQueue.remove(path);
+  });
+  return result;
+}
+
+Future<void> _writeAtomicNow(
+  String path,
+  Future<void> Function(File tmp) write,
+  Future<void> Function(File tmp, String path) rename,
+  List<Duration> retryDelays,
+) async {
   final target = File(path);
   await target.parent.create(recursive: true);
+  if (_swept.add(path)) await _sweepStaleTemps(path);
   final tmp = File('$path.${pid}_${_tmpCounter++}.tmp');
   try {
     await write(tmp);
-    await tmp.rename(path);
+    for (var attempt = 0;; attempt++) {
+      try {
+        await rename(tmp, path);
+        break;
+      } on FileSystemException {
+        if (attempt >= retryDelays.length) rethrow;
+        await Future<void>.delayed(retryDelays[attempt]);
+      }
+    }
   } catch (_) {
     try {
       if (await tmp.exists()) await tmp.delete();
     } catch (_) {}
     rethrow;
+  }
+}
+
+/// Deletes `<name>.<pid>_<n>.tmp` siblings of [path] (this file's own temp
+/// naming, nothing else) that are older than [staleTempAge].
+Future<void> _sweepStaleTemps(String path) async {
+  try {
+    final target = File(path);
+    final name = p.basename(path);
+    final pattern = RegExp('^${RegExp.escape(name)}' r'\.\d+_\d+\.tmp$');
+    final cutoff = DateTime.now().subtract(staleTempAge);
+    await for (final entity in target.parent.list(followLinks: false)) {
+      if (entity is! File) continue;
+      if (!pattern.hasMatch(p.basename(entity.path))) continue;
+      try {
+        if ((await entity.lastModified()).isBefore(cutoff)) {
+          await entity.delete();
+        }
+      } catch (_) {}
+    }
+  } catch (_) {
+    // Best effort: a sweep failure must never fail the write.
   }
 }
 

@@ -98,8 +98,8 @@ void main() {
         KvStore.writeString(path: path, prefsKey: 'k', value: a),
         KvStore.writeString(path: path, prefsKey: 'k', value: b),
       ]);
-      final read = await File(path).readAsString();
-      expect(read == a || read == b, isTrue);
+      // Writes to one path are queued, so the last call wins.
+      expect(await File(path).readAsString(), b);
       final leftovers = tmp
           .listSync()
           .where((e) => e.path.endsWith('.tmp'))
@@ -119,6 +119,108 @@ void main() {
       );
       expect(await File(path).readAsString(), 'original');
       expect(tmp.listSync().where((e) => e.path.endsWith('.tmp')), isEmpty);
+    });
+
+    List<String> temps() => tmp
+        .listSync()
+        .where((e) => e.path.endsWith('.tmp'))
+        .map((e) => p.basename(e.path))
+        .toList();
+
+    test('a refused rename is retried until it goes through', () async {
+      final path = p.join(tmp.path, 'retry.json');
+      await KvStore.writeString(path: path, prefsKey: 'k', value: 'old');
+      var calls = 0;
+      await io_backend.writeFileAtomic(
+        path,
+        (f) => f.writeAsString('new', flush: true),
+        retryDelays: const [Duration.zero, Duration.zero, Duration.zero],
+        rename: (t, target) async {
+          if (++calls < 3) {
+            throw PathAccessException(
+                target, const OSError('Access is denied', 5));
+          }
+          await t.rename(target);
+        },
+      );
+      expect(calls, 3);
+      expect(await File(path).readAsString(), 'new');
+      expect(temps(), isEmpty);
+    });
+
+    test('a rename that keeps failing removes the temp file and rethrows',
+        () async {
+      final path = p.join(tmp.path, 'stuck.json');
+      await KvStore.writeString(path: path, prefsKey: 'k', value: 'old');
+      var calls = 0;
+      await expectLater(
+        io_backend.writeFileAtomic(
+          path,
+          (f) => f.writeAsString('new', flush: true),
+          retryDelays: const [Duration.zero, Duration.zero],
+          rename: (t, target) async {
+            calls++;
+            throw PathAccessException(
+                target, const OSError('Access is denied', 5));
+          },
+        ),
+        throwsA(isA<PathAccessException>()),
+      );
+      expect(calls, 3);
+      expect(await File(path).readAsString(), 'old');
+      expect(temps(), isEmpty);
+    });
+
+    test('a non-filesystem rename error is not retried', () async {
+      final path = p.join(tmp.path, 'bug.json');
+      var calls = 0;
+      await expectLater(
+        io_backend.writeFileAtomic(
+          path,
+          (f) => f.writeAsString('new', flush: true),
+          retryDelays: const [Duration.zero, Duration.zero],
+          rename: (t, target) async {
+            calls++;
+            throw StateError('bug');
+          },
+        ),
+        throwsStateError,
+      );
+      expect(calls, 1);
+      expect(temps(), isEmpty);
+    });
+
+    test('a write succeeds once another handle on the target is released',
+        () async {
+      final path = p.join(tmp.path, 'held.json');
+      await KvStore.writeString(path: path, prefsKey: 'k', value: 'old');
+      // An open handle (as OneDrive, Defender or a backup tool would hold)
+      // makes Windows refuse to replace the file.
+      final handle = await File(path).open();
+      Future<void>.delayed(const Duration(milliseconds: 100), handle.close);
+      await KvStore.writeString(path: path, prefsKey: 'k', value: 'new');
+      expect(await File(path).readAsString(), 'new');
+      expect(temps(), isEmpty);
+    }, skip: Platform.isWindows ? false : 'only Windows locks open files');
+
+    test('stale temp files of the same target are swept; others are not',
+        () async {
+      final path = p.join(tmp.path, 'sweep.json');
+      final old = DateTime.now().subtract(const Duration(hours: 2));
+      File staleTemp(String name) => File(p.join(tmp.path, name))
+        ..writeAsStringSync('x')
+        ..setLastModifiedSync(old);
+      staleTemp('sweep.json.123_4.tmp');
+      staleTemp('other.json.123_4.tmp');
+      staleTemp('sweep.json.backup.tmp');
+      File(p.join(tmp.path, 'sweep.json.456_7.tmp')).writeAsStringSync('new');
+
+      await KvStore.writeString(path: path, prefsKey: 'k', value: 'v');
+      expect(temps()..sort(), [
+        'other.json.123_4.tmp',
+        'sweep.json.456_7.tmp',
+        'sweep.json.backup.tmp',
+      ]);
     });
   });
 }
