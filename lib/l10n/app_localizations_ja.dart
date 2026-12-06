@@ -3440,6 +3440,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get img2imgChangeRes => '変更';
 
   @override
+  String get img2imgFocusedInpaint => 'フォーカスインペイント';
+
+  @override
+  String get img2imgFocusedInpaintDesc =>
+      'マスク周辺を切り出して約1MPで描き直し、より細部まで描き込んでから元の画像に戻します。マスク外は変わりません。';
+
+  @override
+  String get img2imgFocusContext => 'コンテキスト範囲';
+
+  @override
   String get duplicateImageWarning =>
       '前回と同一の画像が生成されました — シードを変更するか、バイブ/リファレンスを確認してください';
 

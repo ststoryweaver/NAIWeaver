@@ -3502,6 +3502,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get img2imgChangeRes => 'CHANGE';
 
   @override
+  String get img2imgFocusedInpaint => 'FOCUSED INPAINT';
+
+  @override
+  String get img2imgFocusedInpaintDesc =>
+      'Inpaints a crop around the mask at about 1 MP for more detail, then pastes it back. Nothing outside the mask changes.';
+
+  @override
+  String get img2imgFocusContext => 'CONTEXT AREA';
+
+  @override
   String get duplicateImageWarning =>
       'Image identical to last generation — try a different seed or check your vibes/references';
 

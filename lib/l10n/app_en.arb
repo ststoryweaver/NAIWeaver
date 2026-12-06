@@ -1221,6 +1221,9 @@
   "img2imgOutputRes": "OUTPUT RESOLUTION",
   "img2imgResetRes": "Reset to source",
   "img2imgChangeRes": "CHANGE",
+  "img2imgFocusedInpaint": "FOCUSED INPAINT",
+  "img2imgFocusedInpaintDesc": "Inpaints a crop around the mask at about 1 MP for more detail, then pastes it back. Nothing outside the mask changes.",
+  "img2imgFocusContext": "CONTEXT AREA",
 
   "duplicateImageWarning": "Image identical to last generation — try a different seed or check your vibes/references",
   "duplicateImageRandomize": "Randomize",
