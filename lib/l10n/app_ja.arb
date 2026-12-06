@@ -427,6 +427,9 @@
   "refPickImage": "画像を選択",
   "refBrowseFiles": "ファイルを参照",
   "refNoSavedRefs": "保存されたリファレンスがありません",
+  "refLibraryUnreadable": "保存済みライブラリを読み込めなかったため、このセッションでの変更は保存されません。バックアップ: {path}",
+  "refLibraryUnreadableNoBackup": "保存済みライブラリを読み込めなかったため、このセッションでの変更は保存されません。",
+  "refLibrarySaveFailed": "リファレンスライブラリを保存できませんでした: {error}",
 
   "packTitle": "NAIWEAVERパック",
   "packDesc": "プリセット、スタイル、ワイルドカードを.vpackファイルとしてエクスポート/インポートします。",

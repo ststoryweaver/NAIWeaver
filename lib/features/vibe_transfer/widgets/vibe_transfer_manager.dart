@@ -2,7 +2,8 @@ import '../../../core/widgets/model_gate.dart';
 import '../../../core/utils/file_picker_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../../core/services/path_service.dart';
+import '../../../core/providers/reference_library_notifier.dart';
+import '../../../core/widgets/reference_library_widgets.dart';
 import '../../../core/services/reference_library_service.dart';
 import '../../../core/l10n/l10n_extensions.dart';
 import '../../../core/theme/theme_extensions.dart';
@@ -21,60 +22,39 @@ class VibeTransferManager extends StatefulWidget {
 }
 
 class _VibeTransferManagerState extends State<VibeTransferManager> {
-  List<SavedVibeTransfer> _savedVibes = [];
-  bool _libraryLoaded = false;
-
   @override
   void initState() {
     super.initState();
-    _loadLibrary();
-  }
-
-  String get _libraryPath =>
-      context.read<PathService>().referenceLibraryFilePath;
-
-  Future<void> _loadLibrary() async {
-    final library = await ReferenceLibraryService.load(_libraryPath);
-    if (mounted) {
-      setState(() {
-        _savedVibes = library.vibeTransfers;
-        _libraryLoaded = true;
-      });
-    }
+    context.read<ReferenceLibraryNotifier>().ensureLoaded();
   }
 
   Future<void> _saveToLibrary(VibeTransfer vibe) async {
     final name = await _promptForName(context, context.l.refSaveVibe);
-    if (name == null || name.isEmpty) return;
+    if (name == null || name.isEmpty || !mounted) return;
 
     final saved = SavedVibeTransfer(
       name: name,
       vibe: vibe,
       savedAt: DateTime.now(),
     );
-
-    final library = await ReferenceLibraryService.load(_libraryPath);
-    library.vibeTransfers = [...library.vibeTransfers, saved];
-    await ReferenceLibraryService.save(_libraryPath, library);
-    setState(() => _savedVibes = library.vibeTransfers);
+    final ok = await context.read<ReferenceLibraryNotifier>().addVibe(saved);
+    if (!ok && mounted) showLibraryReadOnlySnackBar(context);
   }
 
-  Future<void> _deleteSaved(int index) async {
-    final library = await ReferenceLibraryService.load(_libraryPath);
-    library.vibeTransfers = List.from(library.vibeTransfers)..removeAt(index);
-    await ReferenceLibraryService.save(_libraryPath, library);
-    setState(() => _savedVibes = library.vibeTransfers);
+  Future<void> _deleteSaved(SavedVibeTransfer saved) async {
+    final ok =
+        await context.read<ReferenceLibraryNotifier>().removeVibe(saved.id);
+    if (!ok && mounted) showLibraryReadOnlySnackBar(context);
   }
 
-  Future<void> _reorderSaved(int oldIndex, int newIndex) async {
+  Future<void> _reorderSaved(
+      List<SavedVibeTransfer> shown, int oldIndex, int newIndex) async {
     if (newIndex > oldIndex) newIndex--;
-    final reordered = List<SavedVibeTransfer>.from(_savedVibes);
-    final item = reordered.removeAt(oldIndex);
-    reordered.insert(newIndex, item);
-    final library = await ReferenceLibraryService.load(_libraryPath);
-    library.vibeTransfers = reordered;
-    await ReferenceLibraryService.save(_libraryPath, library);
-    setState(() => _savedVibes = reordered);
+    final ids = shown.map((v) => v.id).toList();
+    final id = ids.removeAt(oldIndex);
+    final ok = await context.read<ReferenceLibraryNotifier>().moveVibe(id,
+        beforeId: newIndex < ids.length ? ids[newIndex] : null);
+    if (!ok && mounted) showLibraryReadOnlySnackBar(context);
   }
 
   void _loadSaved(SavedVibeTransfer saved) {
@@ -155,6 +135,7 @@ class _VibeTransferManagerState extends State<VibeTransferManager> {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
+    final library = context.watch<ReferenceLibraryNotifier>();
     return Consumer<VibeTransferNotifier>(
       builder: (context, notifier, _) {
         final vibes = notifier.vibes;
@@ -222,9 +203,10 @@ class _VibeTransferManagerState extends State<VibeTransferManager> {
 
             // Vibe list
             Expanded(
-              child: vibes.isEmpty && _savedVibes.isEmpty
+              child: vibes.isEmpty && library.vibeTransfers.isEmpty
                   ? _buildEmptyState(context)
-                  : _buildList(context, notifier, vibes),
+                  : _buildList(
+                      context, library.vibeTransfers, library, notifier, vibes),
             ),
           ],
         );
@@ -281,7 +263,8 @@ class _VibeTransferManagerState extends State<VibeTransferManager> {
     );
   }
 
-  Widget _buildList(BuildContext context, VibeTransferNotifier notifier,
+  Widget _buildList(BuildContext context, List<SavedVibeTransfer> saved,
+      ReferenceLibraryNotifier library, VibeTransferNotifier notifier,
       List<VibeTransfer> vibes) {
     final t = context.t;
     return Padding(
@@ -321,8 +304,10 @@ class _VibeTransferManagerState extends State<VibeTransferManager> {
             ),
           ),
 
+          const SizedBox(height: 16),
+          const ReferenceLibraryStatusBanner(),
           // Saved Library Section
-          if (_libraryLoaded && _savedVibes.isNotEmpty) ...[
+          if (library.isLoaded && saved.isNotEmpty) ...[
             const SizedBox(height: 24),
             Divider(height: 1, color: t.textMinimal),
             const SizedBox(height: 16),
@@ -341,21 +326,21 @@ class _VibeTransferManagerState extends State<VibeTransferManager> {
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 buildDefaultDragHandles: false,
-                itemCount: _savedVibes.length,
-                onReorder: _reorderSaved,
+                itemCount: saved.length,
+                onReorder: (o, n) => _reorderSaved(saved, o, n),
                 proxyDecorator: (child, index, animation) => Material(
                   color: Colors.transparent,
                   elevation: 4,
                   child: child,
                 ),
                 itemBuilder: (context, idx) {
-                  final saved = _savedVibes[idx];
+                  final entry = saved[idx];
                   return _SavedVibeCard(
-                    key: ValueKey(saved.name + idx.toString()),
-                    saved: saved,
+                    key: ValueKey(entry.id),
+                    saved: entry,
                     index: idx,
-                    onLoad: () => _loadSaved(saved),
-                    onDelete: () => _deleteSaved(idx),
+                    onLoad: () => _loadSaved(entry),
+                    onDelete: () => _deleteSaved(entry),
                   );
                 },
               ),

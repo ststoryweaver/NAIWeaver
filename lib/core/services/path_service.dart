@@ -23,7 +23,6 @@ class PathService {
   String get examplesDir => p.join(baseDir, 'Tags', 'Examples');
   /// Imported tag lists (manifest + one JSON per source) — see TagSourceService.
   String get tagSourcesDir => p.join(baseDir, 'Tags', 'sources');
-  String get referenceLibraryFilePath => p.join(baseDir, 'reference_library.json');
   String get canvasSessionDir => p.join(baseDir, 'canvas_sessions');
   String get cascadePreviewsDir => p.join(baseDir, 'cascade_previews');
   String get charactersDir => p.join(baseDir, 'characters');
