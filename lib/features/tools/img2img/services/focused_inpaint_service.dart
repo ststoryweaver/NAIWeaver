@@ -81,12 +81,24 @@ class FocusedInpaintJob {
     required this.crop,
   });
 
-  /// Provenance for the saved image's metadata: the request's width/height
-  /// are the crop's generation size, not the image's.
-  Map<String, dynamic> toMetadata() => {
-        'crop': crop.toJson(),
-        'output_width': width,
-        'output_height': height,
+  /// The saved image's app record for a focused inpaint.
+  ///
+  /// [metadata] describes the request that was sent, so its `width`/`height`
+  /// are the crop's generation size. The saved image is the composited full
+  /// picture, so the record's `width`/`height` become the full output size
+  /// (what the gallery's Resolution chip, "Prompt" import and drag-and-drop
+  /// read), and the generation size moves into `focused_inpaint` next to the
+  /// crop rectangle. Only the app's own record is changed: NovelAI's Comment
+  /// chunk, carried over by [FocusedInpaint.composite], stays as it was.
+  Map<String, dynamic> applyToMetadata(Map<String, dynamic> metadata) => {
+        ...metadata,
+        'width': width,
+        'height': height,
+        'focused_inpaint': {
+          'crop': crop.toJson(),
+          if (metadata['width'] != null) 'gen_width': metadata['width'],
+          if (metadata['height'] != null) 'gen_height': metadata['height'],
+        },
       };
 }
 
