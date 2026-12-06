@@ -131,7 +131,8 @@ class EnhanceNotifier extends ChangeNotifier {
   /// Anlas estimate for the next Enhance, priced at the OUTPUT pixel count.
   /// Max costs the ordinary img2img price of its output size times
   /// [naiMaxEnhanceCostFactor] (fit to live runs — see the constant); it is
-  /// charged in Anlas even on Opus.
+  /// charged in Anlas even on Opus. A numeric-scale Enhance is an ordinary
+  /// img2img, free on Opus when its output is ≤ 1 MP and ≤ 28 steps.
   NaiImageCostEstimate estimateCost({required bool isOpus}) {
     final (w, h) = predictedOutputSize;
     return estimateNaiImageCost(
@@ -141,7 +142,7 @@ class EnhanceNotifier extends ChangeNotifier {
       smea: false,
       smeaDyn: false,
       isOpus: isOpus,
-      hasImageInput: true,
+      upscaledEnhance: _config.maxEnhance,
       strengthFactor: _config.maxEnhance
           ? _config.strength * naiMaxEnhanceCostFactor
           : _config.strength,

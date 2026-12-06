@@ -194,9 +194,9 @@ void main() {
     const scroll = NaiSubscription(tier: 2, active: true, anlas: 1000);
 
     NaiCostKind k(NaiModel m, NaiSubscription? s,
-            {int w = 832, int h = 1216, int steps = 28, bool base = false}) =>
+            {int w = 832, int h = 1216, int steps = 28}) =>
         estimateCostKind(
-            model: m, width: w, height: h, steps: steps, hasBaseImage: base, subscription: s);
+            model: m, width: w, height: h, steps: steps, subscription: s);
 
     test('unknown without subscription', () {
       expect(k(NaiModel.v5Full, null), NaiCostKind.unknown);
@@ -212,10 +212,9 @@ void main() {
       expect(k(NaiModel.v5Full, opusEmpty), NaiCostKind.anlas);
     });
 
-    test('free rule: size, steps, base image', () {
+    test('free rule: size and steps (an input image does not matter)', () {
       expect(k(NaiModel.v45Full, opusFull, w: 1024, h: 1536), NaiCostKind.anlas);
       expect(k(NaiModel.v45Full, opusFull, steps: 29), NaiCostKind.anlas);
-      expect(k(NaiModel.v45Full, opusFull, base: true), NaiCostKind.anlas);
       expect(k(NaiModel.v45Full, opusFull, w: 1024, h: 1024), NaiCostKind.free);
     });
 

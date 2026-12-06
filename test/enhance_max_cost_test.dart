@@ -14,7 +14,7 @@ void main() {
         smea: false,
         smeaDyn: false,
         isOpus: true,
-        hasImageInput: true,
+        upscaledEnhance: true,
         strengthFactor: strength * naiMaxEnhanceCostFactor,
       ).totalAnlas;
 
@@ -31,14 +31,18 @@ void main() {
     test('512×768 → 1024×1536, 23 steps, strength 0.3 → 12 Anlas', () {
       expect(cost(w: 1024, h: 1536, steps: 23, strength: 0.3), 12);
     });
-    test('Max is never free on Opus (it is an img2img at > 1 MP)', () {
-      expect(
-        estimateNaiImageCost(
-          width: 1024, height: 1536, steps: 23, smea: false, smeaDyn: false,
-          isOpus: true, hasImageInput: true, strengthFactor: 0.3 * naiMaxEnhanceCostFactor,
-        ).opusBaseDiscountApplied,
-        isFalse,
-      );
+    test('Max is never free on Opus, even at or under 1 MP', () {
+      for (final (w, h) in [(1024, 1536), (1024, 1024), (512, 768)]) {
+        expect(
+          estimateNaiImageCost(
+            width: w, height: h, steps: 23, smea: false, smeaDyn: false,
+            isOpus: true, upscaledEnhance: true,
+            strengthFactor: 0.3 * naiMaxEnhanceCostFactor,
+          ).opusBaseDiscountApplied,
+          isFalse,
+          reason: '${w}x$h',
+        );
+      }
     });
   });
 }

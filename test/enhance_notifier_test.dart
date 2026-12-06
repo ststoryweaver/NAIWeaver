@@ -196,6 +196,31 @@ void main() {
     });
   });
 
+  group('cost estimate on Opus', () {
+    test('a numeric-scale Enhance at <= 1 MP is free (ordinary img2img)',
+        () async {
+      final n = await _make(model: NaiModel.v45Full, w: 512, h: 768);
+      n.setScale(1.0);
+      final e = n.estimateCost(isOpus: true);
+      expect(e.opusBaseDiscountApplied, isTrue);
+      expect(e.totalAnlas, 0);
+    });
+
+    test('a numeric-scale Enhance above 1 MP is charged', () async {
+      final n = await _make(model: NaiModel.v45Full, w: 832, h: 1216);
+      n.setScale(1.5);
+      expect(n.estimateCost(isOpus: true).totalAnlas, greaterThan(0));
+    });
+
+    test('Max is charged even on Opus', () async {
+      final n = await _make(model: NaiModel.v5Full, w: 512, h: 768);
+      n.setMaxEnhance(true);
+      final e = n.estimateCost(isOpus: true);
+      expect(e.opusBaseDiscountApplied, isFalse);
+      expect(e.totalAnlas, greaterThan(0));
+    });
+  });
+
   group('Max selection', () {
     test('selecting Max wins over the numeric scale; picking a scale clears Max', () async {
       final n = await _make(model: NaiModel.v5Full, w: 832, h: 1216);

@@ -118,9 +118,11 @@ the gallery, "Prompt" import and drag-and-drop all see the image's real size.
 - The live API accepting the crop request (expected: it is an ordinary infill
   at a valid size).
 - Visual quality of the inward feather vs the site's outward bleed.
-- Whether NovelAI bills a ~1 MP *inpaint* as free on Opus. The app's cost
-  estimator currently treats any request with a base image as paid, which the
-  docs' "zero Anlas cost" line suggests is wrong for inpaint; left as is here.
+- Whether NovelAI bills a ~1 MP *inpaint* as free on Opus in practice. The
+  app's cost helpers (`isOpusFreeBaseImage`, `estimateCostKind`) now follow
+  the docs' "zero Anlas cost" line and novelai-python's `_cost.py`: <= 1 MP and
+  <= 28 steps is free on Opus with or without an input image (Enhance "Max"
+  excepted, which was verified as charged). Not yet confirmed by a live run.
 
 ## Sources
 

@@ -5,8 +5,8 @@ import 'dart:math' as math;
 ///
 /// Ported from RedContritio's gateway fork (MIT). The base-price
 /// coefficients, the SMEA multipliers and the per-reference surcharges are
-/// the frontend's constants; the "free on Opus" rule (no base image,
-/// ≤ 1024×1024 px, ≤ 28 steps) matches [estimateCostKind] in
+/// the frontend's constants; the "free on Opus" rule (≤ 1024×1024 px,
+/// ≤ 28 steps, with or without an input image) matches [estimateCostKind] in
 /// `nai_model.dart`. This only answers "how many Anlas *if* charged" — the
 /// V5 Opus usage battery (free renders that draw from an allowance) is
 /// [estimateCostKind]'s job, so combine the two: battery/free → 0,
@@ -66,17 +66,18 @@ class NaiImageCostEstimate {
   bool get hasVibeCost => vibeReferenceAnlas > 0;
 }
 
-/// NovelAI's "free on Opus" rule for the base image price: no base image,
-/// ≤ 1024×1024 px and ≤ 28 steps. The SMEA multipliers do not break it.
+/// NovelAI's "free on Opus" rule for the base image price: ≤ 1024×1024 px
+/// and ≤ 28 steps. The SMEA multipliers do not break it, and neither does an
+/// input image: NovelAI documents Opus Focused Inpainting (an inpaint at
+/// ~1 MP) as free, and novelai-python's cost model (`_cost.py`) applies the
+/// same size/steps test with no image condition. Enhance "Max" is the
+/// exception and is handled by [estimateNaiImageCost].
 bool isOpusFreeBaseImage({
   required int width,
   required int height,
   required int steps,
-  required bool hasImageInput,
 }) {
-  return !hasImageInput &&
-      width * height <= _opusFreeMaxPixels &&
-      steps <= _opusFreeMaxSteps;
+  return width * height <= _opusFreeMaxPixels && steps <= _opusFreeMaxSteps;
 }
 
 /// Estimates the Anlas a generate-image request will be charged.
@@ -84,6 +85,8 @@ bool isOpusFreeBaseImage({
 /// [serialImages] is the batch size (`n_samples`); reference surcharges are
 /// charged per image. [strengthFactor] is the img2img strength (base price
 /// scales with it). [isOpus] enables the free-base-image rule.
+/// [upscaledEnhance] (Enhance "Max") is always charged: four live Opus runs
+/// on 2026-09-09 were billed in Anlas (see [naiMaxEnhanceCostFactor]).
 NaiImageCostEstimate estimateNaiImageCost({
   required int width,
   required int height,
@@ -92,7 +95,7 @@ NaiImageCostEstimate estimateNaiImageCost({
   required bool smeaDyn,
   required bool isOpus,
   int serialImages = 1,
-  bool hasImageInput = false,
+  bool upscaledEnhance = false,
   double strengthFactor = 1.0,
   int directorReferenceCount = 0,
   int vibeReferenceCount = 0,
@@ -105,12 +108,8 @@ NaiImageCostEstimate estimateNaiImageCost({
   final weightedBase = rawBase.ceil() * multiplier;
   final perImageBase = math.max((weightedBase * strengthFactor).ceil(), 2);
   final opusBaseDiscountApplied = isOpus &&
-      isOpusFreeBaseImage(
-        width: width,
-        height: height,
-        steps: steps,
-        hasImageInput: hasImageInput,
-      );
+      !upscaledEnhance &&
+      isOpusFreeBaseImage(width: width, height: height, steps: steps);
   final baseAnlas = opusBaseDiscountApplied ? 0 : perImageBase * imageCount;
   final directorAnlas =
       math.max(0, directorReferenceCount) * _preciseReferenceAnlas * imageCount;

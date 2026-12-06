@@ -101,7 +101,7 @@ void main() {
       expect(estimate.opusBaseDiscountApplied, isFalse);
     });
 
-    test('charges base Anlas above 28 steps or with a base image on Opus', () {
+    test('charges base Anlas above 28 steps on Opus', () {
       final steps = estimateNaiImageCost(
         width: 1024,
         height: 1024,
@@ -110,6 +110,17 @@ void main() {
         smeaDyn: false,
         isOpus: true,
       );
+
+      expect(steps.opusBaseDiscountApplied, isFalse);
+      expect(steps.baseAnlas, greaterThan(0));
+    });
+
+    test('an input image does not break the Opus free rule', () {
+      // img2img / inpaint / Focused Inpaint at <= 1 MP and <= 28 steps.
+      expect(isOpusFreeBaseImage(width: 1024, height: 1024, steps: 28),
+          isTrue);
+      expect(isOpusFreeBaseImage(width: 1024, height: 1088, steps: 28),
+          isFalse);
       final img2img = estimateNaiImageCost(
         width: 1024,
         height: 1024,
@@ -117,13 +128,24 @@ void main() {
         smea: false,
         smeaDyn: false,
         isOpus: true,
-        hasImageInput: true,
+        strengthFactor: 0.5,
       );
+      expect(img2img.opusBaseDiscountApplied, isTrue);
+      expect(img2img.totalAnlas, 0);
+    });
 
-      expect(steps.opusBaseDiscountApplied, isFalse);
-      expect(img2img.opusBaseDiscountApplied, isFalse);
-      expect(steps.baseAnlas, greaterThan(0));
-      expect(img2img.baseAnlas, greaterThan(0));
+    test('Enhance Max (upscaled_enhance) is charged even on Opus', () {
+      final max = estimateNaiImageCost(
+        width: 1024,
+        height: 1024,
+        steps: 28,
+        smea: false,
+        smeaDyn: false,
+        isOpus: true,
+        upscaledEnhance: true,
+      );
+      expect(max.opusBaseDiscountApplied, isFalse);
+      expect(max.baseAnlas, greaterThan(0));
     });
 
     test('never prices an image below two Anlas', () {

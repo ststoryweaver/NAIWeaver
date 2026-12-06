@@ -506,7 +506,6 @@ class GenerationNotifier extends ChangeNotifier {
         width: _state.width.toInt(),
         height: _state.height.toInt(),
         steps: _state.steps.toInt(),
-        hasBaseImage: false,
         subscription: _state.subscription,
       );
 
