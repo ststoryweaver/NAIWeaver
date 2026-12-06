@@ -260,7 +260,12 @@ class MetadataImportService {
       // and NAI-site export has no `model` key, the fallback silently switched
       // a Curated user to Full (or flipped models entirely) on any settings
       // import. No explicit key → the user's model is left alone.
-      model = settings['model']?.toString() ?? settings['model_name']?.toString();
+      // Inpaints also carry `base_model`, the model the user had selected:
+      // `model` is then the inpainting wire id, which for V5 Curated is
+      // V4.5 Curated's.
+      model = settings['base_model']?.toString() ??
+          settings['model']?.toString() ??
+          settings['model_name']?.toString();
       if (settings['seed'] != null) seed = settings['seed'].toString();
 
       // Restore active styles based on smart import toggle

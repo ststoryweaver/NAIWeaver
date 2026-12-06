@@ -1948,6 +1948,16 @@ class GenerationNotifier extends ChangeNotifier {
       Uint8List finalBytes = result.imageBytes;
       var metadata = result.metadata;
 
+      // An infill body's `model` is the inpainting wire id, and V5 Curated
+      // inpaints through V4.5 Curated's — so re-importing the image would
+      // switch a V5 Curated user to V4.5 Curated. Keep the wire id as the
+      // record of what ran, and note the model the user had selected;
+      // metadata import prefers it. App record only: NovelAI's Comment chunk
+      // is left as NovelAI wrote it.
+      if (action == 'infill') {
+        metadata = {...metadata, 'base_model': _state.model.id};
+      }
+
       // Focused inpaint generated a crop: paste its masked area back into
       // the full image before anything is shown or saved.
       final focus = request.focusedInpaint;
