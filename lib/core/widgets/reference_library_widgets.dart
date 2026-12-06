@@ -8,7 +8,11 @@ import '../theme/theme_extensions.dart';
 import '../utils/app_snackbar.dart';
 
 String _readOnlyMessage(BuildContext context, ReferenceLibraryNotifier lib) {
-  final backup = lib.loadError?.backupPath ?? '';
+  final error = lib.loadError;
+  if (error is ReferenceLibraryIndexMissingException) {
+    return context.l.refLibraryIndexMissing(error.imagesDir);
+  }
+  final backup = error?.backupPath ?? '';
   return backup.isEmpty
       ? context.l.refLibraryUnreadableNoBackup
       : context.l.refLibraryUnreadable(backup);

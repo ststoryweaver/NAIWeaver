@@ -1334,6 +1334,11 @@ class AppLocalizationsJa extends AppLocalizations {
       '保存済みライブラリを読み込めなかったため、このセッションでの変更は保存されません。';
 
   @override
+  String refLibraryIndexMissing(String path) {
+    return '保存済みライブラリのインデックスファイルがありませんが、画像フォルダーは空ではありません。このセッションではライブラリは読み取り専用となり、何も削除されません。index.json を復元するか、$path から画像を移動してください。';
+  }
+
+  @override
   String refLibrarySaveFailed(String error) {
     return 'リファレンスライブラリを保存できませんでした: $error';
   }

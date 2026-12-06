@@ -1365,6 +1365,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'The saved library could not be read, so changes to it won\'t be saved this session.';
 
   @override
+  String refLibraryIndexMissing(String path) {
+    return 'The saved library\'s index file is missing but its image folder is not empty, so the library is read-only this session and nothing in it will be deleted. Restore index.json or move the images out of $path';
+  }
+
+  @override
   String refLibrarySaveFailed(String error) {
     return 'Could not save the reference library: $error';
   }

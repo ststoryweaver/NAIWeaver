@@ -466,6 +466,8 @@
   "refLibraryUnreadable": "The saved library could not be read, so changes to it won't be saved this session. A backup was kept at {path}",
   "@refLibraryUnreadable": { "placeholders": {"path": {"type": "String"}} },
   "refLibraryUnreadableNoBackup": "The saved library could not be read, so changes to it won't be saved this session.",
+  "refLibraryIndexMissing": "The saved library's index file is missing but its image folder is not empty, so the library is read-only this session and nothing in it will be deleted. Restore index.json or move the images out of {path}",
+    "@refLibraryIndexMissing": { "placeholders": {"path": {"type": "String"}} },
   "refLibrarySaveFailed": "Could not save the reference library: {error}",
   "@refLibrarySaveFailed": { "placeholders": {"error": {"type": "String"}} },
   "refExportImage": "Export original image",
