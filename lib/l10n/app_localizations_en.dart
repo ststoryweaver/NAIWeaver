@@ -2042,9 +2042,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get img2imgMaskBlur => 'MASK BLUR';
 
   @override
-  String get img2imgColorCorrect => 'COLOR CORRECT';
-
-  @override
   String get img2imgSourceInfo => 'SOURCE';
 
   @override
@@ -3500,6 +3497,23 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get img2imgChangeRes => 'CHANGE';
+
+  @override
+  String get img2imgLeaveTitle => 'Leave this image?';
+
+  @override
+  String get img2imgLeaveMessage =>
+      'Your painted mask and generated result will be discarded.';
+
+  @override
+  String get img2imgLeaveConfirm => 'Discard';
+
+  @override
+  String get img2imgCharacters => 'CHARACTERS';
+
+  @override
+  String get img2imgCharactersShared =>
+      'Shared with the main page: changes here apply there too, and these characters are sent with every img2img and inpaint request.';
 
   @override
   String get duplicateImageWarning =>

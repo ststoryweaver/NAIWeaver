@@ -26,7 +26,6 @@ class Img2ImgNotifier extends ChangeNotifier {
       name: name,
       strength: s.strength,
       noise: s.noise,
-      colorCorrect: s.colorCorrect,
       maskBlur: s.maskBlur,
     ));
     notifyListeners();
@@ -38,7 +37,6 @@ class Img2ImgNotifier extends ChangeNotifier {
       settings: Img2ImgSettings(
         strength: preset.strength,
         noise: preset.noise,
-        colorCorrect: preset.colorCorrect,
         maskBlur: preset.maskBlur,
       ),
     );
@@ -100,11 +98,35 @@ class Img2ImgNotifier extends ChangeNotifier {
   bool get hasSession => _session != null;
   bool get hasMask => _session?.hasMask ?? false;
 
+  // --- Mask undo history ---
+
+  /// Mask states before each committed mask edit (stroke, clear, mask load),
+  /// newest last. Undo restores the previous state, so Clear mask and Load
+  /// mask are undoable the same way a stroke is.
+  final List<_MaskSnapshot> _maskHistory = [];
+
+  /// Oldest entries are dropped beyond this. Snapshots share stroke objects,
+  /// so each one costs a list of references, not a copy of the strokes.
+  static const int maxMaskHistory = 200;
+
+  /// True when Undo would change the mask.
+  bool get canUndoMask =>
+      _session != null &&
+      (_maskHistory.isNotEmpty || _session!.maskStrokes.isNotEmpty);
+
+  void _pushMaskHistory() {
+    final s = _session;
+    if (s == null) return;
+    _maskHistory.add(_MaskSnapshot(s.maskStrokes, s.prebakedMaskBytes));
+    if (_maskHistory.length > maxMaskHistory) _maskHistory.removeAt(0);
+  }
+
   /// Load a source image from raw bytes. Decodes to get dimensions.
   Future<void> loadSourceImage(Uint8List bytes, {String? prompt, String? negativePrompt, String? filePath}) async {
     final decoded = await compute(_decodeImageDimensions, bytes);
     if (decoded == null) return;
 
+    _maskHistory.clear();
     _session = Img2ImgSession(
       sourceImageBytes: bytes,
       sourceWidth: decoded.$1,
@@ -120,6 +142,7 @@ class Img2ImgNotifier extends ChangeNotifier {
 
   void clearSession() {
     _session = null;
+    _maskHistory.clear();
     _currentStrokePoints = null;
     _activeStroke = null;
     notifyListeners();
@@ -169,6 +192,7 @@ class Img2ImgNotifier extends ChangeNotifier {
       isErase: _isEraseMode,
     );
 
+    _pushMaskHistory();
     _session = _session!.copyWith(
       maskStrokes: [..._session!.maskStrokes, stroke],
     );
@@ -192,17 +216,32 @@ class Img2ImgNotifier extends ChangeNotifier {
   /// identityHashCode-based caching in MaskCanvas works correctly.
   MaskStroke? get activeStroke => _activeStroke;
 
+  /// Undoes the last mask edit: a stroke, a Clear mask or a Load mask.
   void undoLastStroke() {
-    if (_session == null || _session!.maskStrokes.isEmpty) return;
+    if (_session == null) return;
+    if (_maskHistory.isNotEmpty) {
+      final previous = _maskHistory.removeLast();
+      _session = _session!.copyWith(
+        maskStrokes: previous.strokes,
+        prebakedMaskBytes: previous.prebakedMaskBytes,
+        clearPrebakedMask: previous.prebakedMaskBytes == null,
+      );
+      notifyListeners();
+      return;
+    }
+    // History exhausted (capped): fall back to popping strokes one by one.
+    if (_session!.maskStrokes.isEmpty) return;
     _session = _session!.copyWith(
       maskStrokes: _session!.maskStrokes.sublist(0, _session!.maskStrokes.length - 1),
     );
     notifyListeners();
   }
 
+  /// Removes every stroke and any loaded mask. Undoable via [undoLastStroke].
   void clearMask() {
-    if (_session == null) return;
-    _session = _session!.copyWith(maskStrokes: []);
+    if (_session == null || !_session!.hasMask) return;
+    _pushMaskHistory();
+    _session = _session!.copyWith(maskStrokes: [], clearPrebakedMask: true);
     notifyListeners();
   }
 
@@ -226,14 +265,6 @@ class Img2ImgNotifier extends ChangeNotifier {
     if (_session == null) return;
     _session = _session!.copyWith(
       settings: _session!.settings.copyWith(noise: value),
-    );
-    notifyListeners();
-  }
-
-  void setColorCorrect(bool value) {
-    if (_session == null) return;
-    _session = _session!.copyWith(
-      settings: _session!.settings.copyWith(colorCorrect: value),
     );
     notifyListeners();
   }
@@ -266,6 +297,7 @@ class Img2ImgNotifier extends ChangeNotifier {
     final decoded = await compute(_decodeImageDimensions, resultBytes);
     if (decoded == null) return;
 
+    _maskHistory.clear();
     _session = Img2ImgSession(
       sourceImageBytes: resultBytes,
       sourceWidth: decoded.$1,
@@ -285,6 +317,7 @@ class Img2ImgNotifier extends ChangeNotifier {
     final decoded = await compute(_decodeImageDimensions, bytes);
     if (decoded == null) return;
 
+    _maskHistory.clear();
     _session = Img2ImgSession(
       sourceImageBytes: bytes,
       sourceWidth: decoded.$1,
@@ -325,6 +358,7 @@ class Img2ImgNotifier extends ChangeNotifier {
   /// Load a pre-baked mask from PNG bytes.
   void loadMask(Uint8List pngBytes) {
     if (_session == null) return;
+    _pushMaskHistory();
     _session = _session!.copyWith(
       prebakedMaskBytes: pngBytes,
       maskStrokes: [], // Clear strokes when loading external mask
@@ -334,10 +368,18 @@ class Img2ImgNotifier extends ChangeNotifier {
 
   /// Clear the pre-baked mask.
   void clearPrebakedMask() {
-    if (_session == null) return;
+    if (_session == null || _session!.prebakedMaskBytes == null) return;
+    _pushMaskHistory();
     _session = _session!.copyWith(clearPrebakedMask: true);
     notifyListeners();
   }
+}
+
+/// The mask as it was before one edit.
+class _MaskSnapshot {
+  final List<MaskStroke> strokes;
+  final Uint8List? prebakedMaskBytes;
+  const _MaskSnapshot(this.strokes, this.prebakedMaskBytes);
 }
 
 /// Decode image to get width/height. Runs in isolate.

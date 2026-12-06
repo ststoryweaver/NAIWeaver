@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../../../core/theme/theme_extensions.dart';
 import '../../../../core/theme/vision_tokens.dart';
 import '../../../../core/utils/app_snackbar.dart';
+import '../../../../core/utils/responsive.dart';
 import '../../../../core/utils/web_download.dart';
 import '../../../../core/widgets/vision_slider.dart';
 import '../providers/img2img_notifier.dart';
@@ -39,6 +40,7 @@ class _MaskToolbarState extends State<MaskToolbar> {
   Widget build(BuildContext context) {
     final notifier = context.watch<Img2ImgNotifier>();
     final t = context.t;
+    final mobile = isMobile(context);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -54,13 +56,14 @@ class _MaskToolbarState extends State<MaskToolbar> {
               // Undo
               IconButton(
                 icon: Icon(Icons.undo, size: 16, color: t.textTertiary),
-                onPressed: notifier.hasMask ? notifier.undoLastStroke : null,
+                onPressed: notifier.canUndoMask ? notifier.undoLastStroke : null,
                 tooltip: 'Undo stroke',
                 splashRadius: 16,
               ),
               // Clear
               IconButton(
                 icon: Icon(Icons.delete_outline, size: 16, color: t.textTertiary),
+                // Undoable: Undo restores the cleared mask.
                 onPressed: notifier.hasMask ? notifier.clearMask : null,
                 tooltip: 'Clear mask',
                 splashRadius: 16,
@@ -80,24 +83,11 @@ class _MaskToolbarState extends State<MaskToolbar> {
                 splashRadius: 16,
               ),
 
-              const SizedBox(width: 8),
-
-              // Brush size slider
-              Text(
-                'SIZE',
-                style: TextStyle(color: t.textDisabled, fontSize: t.fontSize(8), letterSpacing: 1),
-              ),
-              const SizedBox(width: 8),
-              SizedBox(
-                width: 120,
-                child: VisionSlider.subtle(
-                  value: notifier.brushRadius,
-                  min: 0.005,
-                  max: 0.15,
-                  onChanged: notifier.setBrushRadius,
-                  t: t,
-                ),
-              ),
+              // Brush size slider (own row on phones, see below)
+              if (!mobile) ...[
+                const SizedBox(width: 8),
+                ..._buildSizeSlider(t, notifier, width: 120),
+              ],
 
               const Spacer(),
 
@@ -129,14 +119,48 @@ class _MaskToolbarState extends State<MaskToolbar> {
               ),
             ],
           ),
+          // On a phone the six 48dp touch targets already fill the row, so
+          // the size slider moves to its own row instead of pushing Save /
+          // Load mask off the right edge.
+          if (mobile)
+            Row(children: _buildSizeSlider(t, notifier)),
           // Mask display settings row
           if (_showSettings) ...[
             const SizedBox(height: 6),
-            _buildMaskSettingsRow(t, notifier),
+            if (mobile)
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: _buildMaskSettingsRow(t, notifier),
+              )
+            else
+              _buildMaskSettingsRow(t, notifier),
           ],
         ],
       ),
     );
+  }
+
+  /// "SIZE" label + brush radius slider. A fixed [width] keeps the desktop
+  /// layout; without one the slider takes the rest of its row.
+  List<Widget> _buildSizeSlider(VisionTokens t, Img2ImgNotifier notifier, {double? width}) {
+    final slider = VisionSlider.subtle(
+      value: notifier.brushRadius,
+      min: 0.005,
+      max: 0.15,
+      onChanged: notifier.setBrushRadius,
+      t: t,
+    );
+    return [
+      Text(
+        'SIZE',
+        style: TextStyle(color: t.textDisabled, fontSize: t.fontSize(8), letterSpacing: 1),
+      ),
+      const SizedBox(width: 8),
+      if (width != null)
+        SizedBox(width: width, child: slider)
+      else
+        Expanded(child: slider),
+    ];
   }
 
   Widget _buildMaskSettingsRow(VisionTokens t, Img2ImgNotifier notifier) {

@@ -1173,6 +1173,18 @@ class GenerationNotifier extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Expands wildcards, then resolves tag aliases: the processing every
+  /// user-typed prompt gets before it is sent (txt2img and img2img alike).
+  Future<String> _processPromptText(String text) async =>
+      _tagService.resolveAliases(await _wildcardProcessor.process(text));
+
+  Future<List<NaiCharacter>> _processCharacterPrompts(
+          List<NaiCharacter> characters) =>
+      Future.wait(characters.map((c) async => c.copyWith(
+            prompt: await _processPromptText(c.prompt),
+            uc: await _processPromptText(c.uc),
+          )));
+
   Future<void> generate() async {
     clearTagSuggestions();
 
@@ -1185,8 +1197,7 @@ class GenerationNotifier extends ChangeNotifier {
     }
 
     try {
-      final processedPrompt = await _wildcardProcessor.process(promptController.text);
-      final resolvedPrompt = _tagService.resolveAliases(processedPrompt);
+      final resolvedPrompt = await _processPromptText(promptController.text);
 
       String finalPrompt = resolvedPrompt;
       if (_galleryNotifier?.demoMode == true) {
@@ -1214,8 +1225,8 @@ class GenerationNotifier extends ChangeNotifier {
       String? combinedSuffix = styleResult.suffix;
       String? styleNegativeContent = styleResult.negative;
 
-      String baseNegative = _tagService.resolveAliases(
-          await _wildcardProcessor.process(negativePromptController.text));
+      String baseNegative =
+          await _processPromptText(negativePromptController.text);
       if (_galleryNotifier?.demoMode == true) {
         final demoNeg = _prefs.demoNegativePrefix;
         if (demoNeg.isNotEmpty) {
@@ -1234,12 +1245,8 @@ class GenerationNotifier extends ChangeNotifier {
           caps.vibeTransfer ? _vibeTransferNotifier?.buildPayload() : null;
 
       // Process wildcards in character prompts
-      final processedCharacters = await Future.wait(
-        _state.characters.map((c) async => c.copyWith(
-          prompt: _tagService.resolveAliases(await _wildcardProcessor.process(c.prompt)),
-          uc: _tagService.resolveAliases(await _wildcardProcessor.process(c.uc)),
-        )),
-      );
+      final processedCharacters =
+          await _processCharacterPrompts(_state.characters);
 
       final result = await _service.generateImage(
         prompt: finalPrompt,
@@ -1889,9 +1896,19 @@ class GenerationNotifier extends ChangeNotifier {
       final vibePayload =
           caps.vibeTransfer ? _vibeTransferNotifier?.buildPayload() : null;
 
+      // Same wildcard + alias processing as txt2img, so `__name__` and
+      // aliases behave identically on the i2i / inpaint page.
+      final prompt = await _processPromptText(request.prompt);
+      final baseNegative = await _processPromptText(request.negativePrompt);
+      final styleNegative = request.styleNegative;
+      final negativePrompt = styleNegative != null && styleNegative.isNotEmpty
+          ? '$baseNegative, $styleNegative'
+          : baseNegative;
+      final characters = await _processCharacterPrompts(request.characters);
+
       final result = await _service.generateImage(
-        prompt: request.prompt,
-        negativePrompt: request.negativePrompt,
+        prompt: prompt,
+        negativePrompt: negativePrompt,
         width: request.width,
         height: request.height,
         scale: request.scale,
@@ -1903,7 +1920,6 @@ class GenerationNotifier extends ChangeNotifier {
         maskBase64: request.maskBase64,
         img2imgStrength: request.strength,
         img2imgNoise: request.noise,
-        img2imgColorCorrect: request.colorCorrect,
         maskBlur: request.maskBase64 != null ? request.maskBlur : null,
         // Schedule / rescale / Variety+ are session-wide sampler settings, so
         // img2img and inpaint honour them the same as txt2img (issue #35).
@@ -1912,7 +1928,7 @@ class GenerationNotifier extends ChangeNotifier {
         varietyBoostSigma: _state.varietyBoostSigma,
         promptPrefix: request.promptPrefix,
         promptSuffix: request.promptSuffix,
-        characters: request.characters,
+        characters: characters,
         interactions: request.interactions,
         useCoords: request.useCoords,
         directorRefImages: dirPayload?.images,

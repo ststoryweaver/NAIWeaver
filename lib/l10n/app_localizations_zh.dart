@@ -1995,9 +1995,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get img2imgMaskBlur => '蒙版模糊';
 
   @override
-  String get img2imgColorCorrect => '色彩校正';
-
-  @override
   String get img2imgSourceInfo => '原图信息';
 
   @override
@@ -3426,6 +3423,22 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get img2imgChangeRes => '更改';
+
+  @override
+  String get img2imgLeaveTitle => '离开此图像？';
+
+  @override
+  String get img2imgLeaveMessage => '已绘制的蒙版和生成结果将被丢弃。';
+
+  @override
+  String get img2imgLeaveConfirm => '丢弃';
+
+  @override
+  String get img2imgCharacters => '角色';
+
+  @override
+  String get img2imgCharactersShared =>
+      '与主页面共享：此处的修改也会应用到主页面，这些角色会随每次图生图和局部重绘请求一起发送。';
 
   @override
   String get duplicateImageWarning => '生成的图像与上次完全相同——请尝试更换种子或检查氛围迁移/参考图';
