@@ -172,16 +172,32 @@ class PackService {
       archive.addFile(ArchiveFile('wildcards/${entry.key}', content.length, content));
     }
 
-    // Add saved references
-    for (int i = 0; i < savedRefs.length; i++) {
-      final content = utf8.encode(const JsonEncoder.withIndent('  ').convert(savedRefs[i].toJson()));
-      archive.addFile(ArchiveFile('saved_refs/${_sanitize(savedRefs[i].name)}_$i.json', content.length, content));
+    // Add saved references and vibes. The original image goes in as a real
+    // file (references/saved_refs/<name>_<i>.<ext>) with an @ref: pointer in
+    // the JSON, so unzipping a pack gives back the images in their own format
+    // and the pack doesn't carry them as 33%-larger base64.
+    String addSavedImage(String folder, String base, Uint8List bytes) {
+      final rel = '$folder/${ImageFormat.detect(bytes).fileName(base)}';
+      archive.addFile(ArchiveFile('references/$rel', bytes.length, bytes));
+      return '@ref:$rel';
     }
 
-    // Add saved vibes
+    for (int i = 0; i < savedRefs.length; i++) {
+      final base = '${_entryBase(savedRefs[i].name)}_$i';
+      final json = savedRefs[i].toJson(includeImage: false);
+      (json['reference'] as Map<String, dynamic>)['originalImageBytes'] =
+          addSavedImage('saved_refs', base, savedRefs[i].reference.originalImageBytes);
+      final content = utf8.encode(const JsonEncoder.withIndent('  ').convert(json));
+      archive.addFile(ArchiveFile('saved_refs/$base.json', content.length, content));
+    }
+
     for (int i = 0; i < savedVibes.length; i++) {
-      final content = utf8.encode(const JsonEncoder.withIndent('  ').convert(savedVibes[i].toJson()));
-      archive.addFile(ArchiveFile('saved_vibes/${_sanitize(savedVibes[i].name)}_$i.json', content.length, content));
+      final base = '${_entryBase(savedVibes[i].name)}_$i';
+      final json = savedVibes[i].toJson(includeImage: false);
+      (json['vibe'] as Map<String, dynamic>)['originalImageBytes'] =
+          addSavedImage('saved_vibes', base, savedVibes[i].vibe.originalImageBytes);
+      final content = utf8.encode(const JsonEncoder.withIndent('  ').convert(json));
+      archive.addFile(ArchiveFile('saved_vibes/$base.json', content.length, content));
     }
 
     // Add character presets
@@ -324,7 +340,8 @@ class PackService {
         if (filename.contains('..') || filename.contains('\\') || filename.contains(':') || filename.startsWith('/')) continue;
         try {
           final json = jsonDecode(utf8.decode(file.content as List<int>)) as Map<String, dynamic>;
-          savedRefs.add(SavedDirectorRef.fromJson(json));
+          savedRefs.add(SavedDirectorRef.fromJson(json,
+              imageBytes: _resolveRefPointer(json['reference'], refImages)));
         } catch (_) {}
       }
     }
@@ -337,7 +354,8 @@ class PackService {
         if (filename.contains('..') || filename.contains('\\') || filename.contains(':') || filename.startsWith('/')) continue;
         try {
           final json = jsonDecode(utf8.decode(file.content as List<int>)) as Map<String, dynamic>;
-          savedVibes.add(SavedVibeTransfer.fromJson(json));
+          savedVibes.add(SavedVibeTransfer.fromJson(json,
+              imageBytes: _resolveRefPointer(json['vibe'], refImages)));
         } catch (_) {}
       }
     }
@@ -480,6 +498,26 @@ class PackService {
 
     return Uint8List.fromList(ZipEncoder().encode(archive));
   }
+
+  /// The image an `@ref:` pointer in [inner]`['originalImageBytes']` names.
+  /// Null when the field is inline base64 (packs from older versions), so
+  /// the normal decode runs; throws when a pointer names a missing file so
+  /// the entry is skipped rather than imported without an image.
+  static Uint8List? _resolveRefPointer(
+      Object? inner, Map<String, Uint8List> refImages) {
+    if (inner is! Map<String, dynamic>) return null;
+    final value = inner['originalImageBytes'];
+    if (value is! String || !value.startsWith('@ref:')) return null;
+    final bytes = refImages[value.substring(5)];
+    if (bytes == null) throw FormatException('missing pack image $value');
+    return bytes;
+  }
+
+  /// [_sanitize] plus no `..` runs: import skips any archive path containing
+  /// `..` (path-traversal guard), which used to silently drop saved entries
+  /// named e.g. "wait...".
+  static String _entryBase(String name) =>
+      _sanitize(name).replaceAll(RegExp(r'\.{2,}'), '_');
 
   static String _sanitize(String name) {
     return name.replaceAll(RegExp(r'[<>:"/\\|?*]'), '_').trim();
