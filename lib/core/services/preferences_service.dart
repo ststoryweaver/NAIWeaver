@@ -40,6 +40,9 @@ class PreferencesService {
   static const String _keyNaiModel = 'nai_model';
   static const String _keyModelRenderSettings = 'model_render_settings';
   static const String _keyImg2ImgImportPrompt = 'img2img_import_prompt';
+  static const String _keyFocusedInpaint = 'img2img_focused_inpaint';
+  static const String _keyFocusedInpaintContext =
+      'img2img_focused_inpaint_context';
   static const String _keyShowSeedControl = 'show_seed_control';
   static const String _keyShowAnlasTracker = 'show_anlas_tracker';
   static const String _keyImportDisabledCategories = 'import_disabled_categories';
@@ -339,6 +342,21 @@ class PreferencesService {
     await _prefs.setBool(_keyImg2ImgImportPrompt, value);
   }
 
+  /// Focused Inpaint (issue #22): inpaint a crop around the mask at ~1 MP.
+  bool get focusedInpaint => _prefs.getBool(_keyFocusedInpaint) ?? false;
+
+  Future<void> setFocusedInpaint(bool value) async {
+    await _prefs.setBool(_keyFocusedInpaint, value);
+  }
+
+  /// Context margin (output pixels) kept around the mask for Focused Inpaint.
+  int get focusedInpaintContext =>
+      _prefs.getInt(_keyFocusedInpaintContext) ?? 64;
+
+  Future<void> setFocusedInpaintContext(int value) async {
+    await _prefs.setInt(_keyFocusedInpaintContext, value);
+  }
+
   // — Seed Control —
 
   bool get showSeedControl => _prefs.getBool(_keyShowSeedControl) ?? false;
@@ -626,6 +644,7 @@ class PreferencesService {
     _keyRememberSession, _keyLocale, _keyFurryMode, _keyUseCurated,
     _keyNaiModel, _keyModelRenderSettings,
     _keyImg2ImgImportPrompt, _keyShowSeedControl, _keyShowAnlasTracker,
+    _keyFocusedInpaint, _keyFocusedInpaintContext,
     _keyCanvasAutoSave, _keyPersistCascadeBeatPreviews, _keyCustomResolutions, _keyCharacterEditorMode,
     _keyFilenamePattern, _keySavePathPattern,
     _keyShowTooltips, _keyHideTagValues, _keyHonorOutfitState,
