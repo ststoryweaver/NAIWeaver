@@ -6506,6 +6506,24 @@ abstract class AppLocalizations {
   /// **'CHANGE'**
   String get img2imgChangeRes;
 
+  /// No description provided for @img2imgLeaveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave this image?'**
+  String get img2imgLeaveTitle;
+
+  /// No description provided for @img2imgLeaveMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Your painted mask and generated result will be discarded.'**
+  String get img2imgLeaveMessage;
+
+  /// No description provided for @img2imgLeaveConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get img2imgLeaveConfirm;
+
   /// No description provided for @duplicateImageWarning.
   ///
   /// In en, this message translates to:

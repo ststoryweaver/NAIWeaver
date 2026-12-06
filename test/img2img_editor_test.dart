@@ -9,6 +9,7 @@ import 'package:naiweaver/core/services/preferences_service.dart';
 import 'package:naiweaver/core/services/tag_service.dart';
 import 'package:naiweaver/core/theme/theme_notifier.dart';
 import 'package:naiweaver/core/widgets/syntax_highlight_controller.dart';
+import 'package:naiweaver/features/gallery/providers/gallery_notifier.dart';
 import 'package:naiweaver/features/generation/providers/generation_notifier.dart';
 import 'package:naiweaver/features/tools/img2img/providers/img2img_notifier.dart';
 import 'package:naiweaver/features/tools/img2img/widgets/img2img_editor.dart';
@@ -26,6 +27,16 @@ class _Generation extends ChangeNotifier implements GenerationNotifier {
   final negativePromptController = SyntaxHighlightController();
   @override
   GenerationState get state => GenerationState();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Gallery extends ChangeNotifier implements GalleryNotifier {
+  @override
+  bool get demoMode => false;
+  @override
+  List<GalleryItem> get items => const [];
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -69,6 +80,8 @@ Future<Img2ImgNotifier> pumpEditor(WidgetTester tester, Size size) async {
         ChangeNotifierProvider<Img2ImgNotifier>.value(value: notifier),
         ChangeNotifierProvider<GenerationNotifier>(create: (_) => _Generation()),
         ChangeNotifierProvider<MLNotifier>(create: (_) => _ML()),
+        // The source picker shown after leaving reads the gallery.
+        ChangeNotifierProvider<GalleryNotifier>(create: (_) => _Gallery()),
       ],
       child: const MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -129,5 +142,69 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byKey(const ValueKey('img2img-settings-button')), findsNothing);
     expect(find.byType(Img2ImgSettingsPanel), findsOneWidget);
+  });
+
+  group('back arrow', () {
+    Finder back() => find.byTooltip('Back to picker');
+
+    testWidgets('leaves straight away when there is nothing to lose', (
+      tester,
+    ) async {
+      final notifier = await pumpEditor(tester, const Size(1400, 900));
+      await tester.tap(back());
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(notifier.hasSession, isFalse);
+    });
+
+    testWidgets('asks first when a mask is painted', (tester) async {
+      final notifier = await pumpEditor(tester, const Size(1400, 900));
+      notifier.beginStroke(const Offset(0.5, 0.5));
+      notifier.endStroke();
+      await tester.pumpAndSettle();
+
+      await tester.tap(back());
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      await tester.tap(find.text('CANCEL'));
+      await tester.pumpAndSettle();
+      expect(notifier.hasSession, isTrue);
+      expect(notifier.hasMask, isTrue);
+
+      await tester.tap(back());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('DISCARD'));
+      await tester.pumpAndSettle();
+      expect(notifier.hasSession, isFalse);
+    });
+
+    testWidgets('asks first when there is a result', (tester) async {
+      final notifier = await pumpEditor(tester, const Size(1400, 900));
+      notifier.setResultImage(
+        Uint8List.fromList(img.encodePng(img.Image(width: 8, height: 8))),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(back());
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+    });
+  });
+
+  testWidgets('toolbar Clear mask is undone by the Undo button', (
+    tester,
+  ) async {
+    final notifier = await pumpEditor(tester, const Size(1400, 900));
+    notifier.beginStroke(const Offset(0.5, 0.5));
+    notifier.endStroke();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Clear mask'));
+    await tester.pumpAndSettle();
+    expect(notifier.hasMask, isFalse);
+
+    await tester.tap(find.byTooltip('Undo stroke'));
+    await tester.pumpAndSettle();
+    expect(notifier.hasMask, isTrue);
+    expect(tester.takeException(), isNull);
   });
 }

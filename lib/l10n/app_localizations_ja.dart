@@ -3437,6 +3437,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get img2imgChangeRes => '変更';
 
   @override
+  String get img2imgLeaveTitle => 'この画像を閉じますか？';
+
+  @override
+  String get img2imgLeaveMessage => '描いたマスクと生成結果は破棄されます。';
+
+  @override
+  String get img2imgLeaveConfirm => '破棄';
+
+  @override
   String get duplicateImageWarning =>
       '前回と同一の画像が生成されました — シードを変更するか、バイブ/リファレンスを確認してください';
 
