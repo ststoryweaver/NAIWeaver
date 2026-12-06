@@ -1223,6 +1223,8 @@
   "img2imgLeaveTitle": "Leave this image?",
   "img2imgLeaveMessage": "Your painted mask and generated result will be discarded.",
   "img2imgLeaveConfirm": "Discard",
+  "img2imgCharacters": "CHARACTERS",
+  "img2imgCharactersShared": "Shared with the main page: changes here apply there too, and these characters are sent with every img2img and inpaint request.",
 
   "duplicateImageWarning": "Image identical to last generation — try a different seed or check your vibes/references",
   "duplicateImageRandomize": "Randomize",

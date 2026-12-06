@@ -3446,6 +3446,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get img2imgLeaveConfirm => '破棄';
 
   @override
+  String get img2imgCharacters => 'キャラクター';
+
+  @override
+  String get img2imgCharactersShared =>
+      'メインページと共通です。ここでの変更はメインページにも反映され、これらのキャラクターはすべてのimg2img・インペイントのリクエストに送信されます。';
+
+  @override
   String get duplicateImageWarning =>
       '前回と同一の画像が生成されました — シードを変更するか、バイブ/リファレンスを確認してください';
 

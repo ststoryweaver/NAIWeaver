@@ -1146,6 +1146,8 @@
   "img2imgLeaveTitle": "この画像を閉じますか？",
   "img2imgLeaveMessage": "描いたマスクと生成結果は破棄されます。",
   "img2imgLeaveConfirm": "破棄",
+  "img2imgCharacters": "キャラクター",
+  "img2imgCharactersShared": "メインページと共通です。ここでの変更はメインページにも反映され、これらのキャラクターはすべてのimg2img・インペイントのリクエストに送信されます。",
 
   "duplicateImageWarning": "前回と同一の画像が生成されました — シードを変更するか、バイブ/リファレンスを確認してください",
   "duplicateImageRandomize": "ランダム化",
