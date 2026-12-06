@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../core/services/preferences_service.dart';
@@ -8,6 +10,8 @@ import '../../../core/widgets/syntax_highlight_controller.dart';
 import '../../../core/widgets/tag_suggestion_overlay.dart';
 import '../../../core/widgets/touch_scroll_wrap.dart';
 import '../../../core/services/tag_service.dart';
+import '../../../core/services/wildcard_service.dart';
+import '../../../core/utils/tag_suggestion_helper.dart';
 import '../providers/generation_notifier.dart';
 import '../../characters/providers/character_library_notifier.dart';
 import '../models/nai_character.dart';
@@ -44,7 +48,11 @@ class _CharacterEditorSheetState extends State<CharacterEditorSheet> {
   bool _saved = false;
   bool _deleted = false;
   TagService? _tagService;
+  WildcardService? _wildcardService;
   CharacterLibraryNotifier? _characterLibrary;
+  Timer? _promptSuggestDebounce;
+  Timer? _ucSuggestDebounce;
+  static const _suggestDelay = Duration(milliseconds: 150);
   int _promptLines = kCharPromptDefaultLines;
 
   @override
@@ -65,63 +73,68 @@ class _CharacterEditorSheetState extends State<CharacterEditorSheet> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _tagService ??= context.read<GenerationNotifier>().tagService;
+    final generation = context.read<GenerationNotifier>();
+    _tagService ??= generation.tagService;
+    _wildcardService ??= generation.wildcardService;
     _characterLibrary ??= context.read<CharacterLibraryNotifier>();
   }
 
   void _updatePromptSuggestions() {
-    if (!mounted) return;
-    final text = _promptController.text;
-    if (_tagService == null || text.isEmpty) {
-      if (_promptSuggestions.isNotEmpty) setState(() => _promptSuggestions = []);
-      return;
-    }
-    final parts = text.split(',');
-    final lastPart = parts.last.trim();
-    final minLength = TagService.containsNonAscii(lastPart) ? 1 : 2;
-    if (lastPart.length < minLength) {
-      if (_promptSuggestions.isNotEmpty) setState(() => _promptSuggestions = []);
-      return;
-    }
-    final charMatches = _characterLibrary?.suggestionTags(lastPart) ?? const [];
-    final suggestions = [...charMatches, ..._tagService!.getSuggestions(lastPart)];
-    setState(() => _promptSuggestions = suggestions);
+    _promptSuggestDebounce?.cancel();
+    _promptSuggestDebounce = Timer(_suggestDelay, () {
+      if (!mounted) return;
+      final suggestions = _suggestionsFor(_promptController, withCharacters: true);
+      setState(() => _promptSuggestions = suggestions);
+    });
   }
 
   void _updateUcSuggestions() {
-    if (!mounted) return;
-    final text = _ucController.text;
-    if (_tagService == null || text.isEmpty) {
-      if (_ucSuggestions.isNotEmpty) setState(() => _ucSuggestions = []);
-      return;
-    }
-    final parts = text.split(',');
-    final lastPart = parts.last.trim();
-    final minLength = TagService.containsNonAscii(lastPart) ? 1 : 2;
-    if (lastPart.length < minLength) {
-      if (_ucSuggestions.isNotEmpty) setState(() => _ucSuggestions = []);
-      return;
-    }
-    final suggestions = _tagService!.getSuggestions(lastPart);
-    setState(() => _ucSuggestions = suggestions);
+    _ucSuggestDebounce?.cancel();
+    _ucSuggestDebounce = Timer(_suggestDelay, () {
+      if (!mounted) return;
+      final suggestions = _suggestionsFor(_ucController, withCharacters: false);
+      setState(() => _ucSuggestions = suggestions);
+    });
   }
 
-  void _onTagSelected(TextEditingController controller, DanbooruTag tag) {
-    final insertText = tag.typeName == 'saved_character'
-        ? ((tag.expansion != null && tag.expansion!.trim().isNotEmpty)
-            ? tag.expansion!.trim()
-            : tag.tag)
-        : (tag.matchedAlias ?? tag.tag);
-    final currentText = controller.text;
-    final parts = currentText.split(',');
-    parts.removeLast();
-    final newText = parts.isEmpty
-        ? '$insertText, '
-        : '${parts.join(',')}, $insertText, ';
-    controller.text = newText;
-    controller.selection = TextSelection.fromPosition(
-      TextPosition(offset: newText.length),
-    );
+  /// Suggestions for the tag under [controller]'s cursor — the same lookup as
+  /// the main prompt (favourites `/f…`, wildcards `__…`, saved characters).
+  List<DanbooruTag> _suggestionsFor(
+    TextEditingController controller, {
+    required bool withCharacters,
+  }) {
+    final tagService = _tagService;
+    if (tagService == null) return const [];
+    final characterLibrary = _characterLibrary;
+    return TagSuggestionHelper.getSuggestions(
+      text: controller.text,
+      selection: controller.selection,
+      tagService: tagService,
+      supportFavorites: true,
+      wildcardService: _wildcardService,
+      characterSuggestionsFor: withCharacters && characterLibrary != null
+          ? (q) => characterLibrary.suggestionTags(q)
+          : null,
+    ).suggestions;
+  }
+
+  void _onTagSelected(
+    TextEditingController controller,
+    DanbooruTag tag, {
+    TextEditingController? negativeTarget,
+  }) {
+    TagSuggestionHelper.applyTag(controller, tag);
+    // A saved character inserted into this character's PROMPT routes its
+    // negative tags to this character's own UC, as in the inline editor.
+    if (tag.typeName == 'saved_character' && negativeTarget != null) {
+      TagSuggestionHelper.appendNegatives(negativeTarget, tag.negativeExpansion);
+    }
+    _promptSuggestDebounce?.cancel();
+    _ucSuggestDebounce?.cancel();
+    setState(() {
+      _promptSuggestions = [];
+      _ucSuggestions = [];
+    });
   }
 
   void _saveChanges() {
@@ -143,6 +156,8 @@ class _CharacterEditorSheetState extends State<CharacterEditorSheet> {
   @override
   void dispose() {
     _saveChanges();
+    _promptSuggestDebounce?.cancel();
+    _ucSuggestDebounce?.cancel();
     _promptController.removeListener(_updatePromptSuggestions);
     _ucController.removeListener(_updateUcSuggestions);
     _nameController.dispose();
@@ -264,7 +279,11 @@ class _CharacterEditorSheetState extends State<CharacterEditorSheet> {
           ),
           TagSuggestionOverlay(
             suggestions: _promptSuggestions,
-            onTagSelected: (tag) => _onTagSelected(_promptController, tag),
+            onTagSelected: (tag) => _onTagSelected(
+              _promptController,
+              tag,
+              negativeTarget: _ucController,
+            ),
           ),
           const SizedBox(height: 20),
           Text(
