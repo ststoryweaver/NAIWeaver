@@ -660,6 +660,89 @@ void main() {
     });
   });
 
+  group('inpaint strength (inpaintImg2ImgStrength + nested img2img)', () {
+    Map<String, dynamic> p(
+      NaiModel m, {
+      String action = 'infill',
+      double? strength,
+      bool? colorCorrect,
+    }) =>
+        _params(buildNaiGenerateBody(
+          model: m,
+          prompt: 'x',
+          width: 64,
+          height: 64,
+          seed: 3,
+          action: action,
+          sourceImageBase64: 'S',
+          maskBase64: action == 'infill' ? 'M' : null,
+          img2imgStrength: strength,
+          img2imgNoise: action == 'img2img' ? 0.1 : null,
+          colorCorrect: colorCorrect,
+        ));
+
+    test('infill below 100% sends both on every model', () {
+      for (final m in [
+        NaiModel.v45Full,
+        NaiModel.v45Curated,
+        NaiModel.v5Full,
+        NaiModel.v5Curated,
+      ]) {
+        final params = p(m, strength: 0.5);
+        expect(params['strength'], 0.5, reason: m.name);
+        expect(params['inpaintImg2ImgStrength'], 0.5, reason: m.name);
+        expect(params['img2img'], {'strength': 0.5, 'color_correct': true},
+            reason: m.name);
+        // Sits right after the top-level strength.
+        final keys = params.keys.toList();
+        expect(keys.indexOf('inpaintImg2ImgStrength'),
+            keys.indexOf('strength') + 1);
+        expect(keys.indexOf('img2img'), keys.indexOf('strength') + 2);
+      }
+    });
+
+    test('strength is rounded to 0.01 in the inpaint keys', () {
+      final params = p(NaiModel.v45Full, strength: 0.4567);
+      expect(params['strength'], 0.4567);
+      expect(params['inpaintImg2ImgStrength'], 0.46);
+      expect((params['img2img'] as Map)['strength'], 0.46);
+    });
+
+    test('infill at 100% (or unset) has the key but no img2img block', () {
+      for (final s in [1.0, null]) {
+        final params = p(NaiModel.v45Curated, strength: s);
+        expect(params['inpaintImg2ImgStrength'], 1.0);
+        expect(params.containsKey('img2img'), isFalse);
+      }
+      // 0.999 rounds up to 1.0, so it is full strength too.
+      expect(p(NaiModel.v5Full, strength: 0.999).containsKey('img2img'),
+          isFalse);
+    });
+
+    test('colorCorrect: false reaches the nested block', () {
+      expect(p(NaiModel.v45Full, strength: 0.5, colorCorrect: false)['img2img'],
+          {'strength': 0.5, 'color_correct': false});
+    });
+
+    test('img2img and generate carry neither key', () {
+      for (final action in ['img2img', 'generate']) {
+        final params =
+            p(NaiModel.v45Full, action: action, strength: 0.5, colorCorrect: false);
+        expect(params.containsKey('inpaintImg2ImgStrength'), isFalse,
+            reason: action);
+        expect(params.containsKey('img2img'), isFalse, reason: action);
+        expect(params.containsKey('color_correct'), isFalse, reason: action);
+      }
+    });
+
+    test('img2img body is unchanged by colorCorrect', () {
+      final a = jsonEncode(p(NaiModel.v5Full, action: 'img2img', strength: 0.5));
+      final b = jsonEncode(p(NaiModel.v5Full,
+          action: 'img2img', strength: 0.5, colorCorrect: false));
+      expect(a, b);
+    });
+  });
+
   test('sanitizePromptForNai strips backslashes', () {
     expect(sanitizePromptForNai(r'a\b\\c'), 'abc');
     expect(sanitizePromptForNai(null), '');
