@@ -355,7 +355,7 @@ class _ActionInteractionSheetState extends State<ActionInteractionSheet> {
   Widget build(BuildContext context) {
     final t = context.t;
 
-    return Container(
+    final sheet = Container(
       color: t.surfaceMid,
       padding: EdgeInsets.only(
         bottom: MediaQuery.of(context).viewInsets.bottom +
@@ -509,6 +509,14 @@ class _ActionInteractionSheetState extends State<ActionInteractionSheet> {
           ],
         ),
       ),
+    );
+    // Closing without the button saves too. Doing it here rather than in
+    // [dispose] lets the page behind rebuild, so a second edit finds the link.
+    return PopScope(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) _saveChanges();
+      },
+      child: sheet,
     );
   }
 }

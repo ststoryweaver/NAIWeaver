@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import 'package:archive/archive.dart';
 import 'package:flutter/foundation.dart';
 import '../../features/generation/models/nai_character.dart';
+import '../../features/generation/services/active_characters.dart';
 import '../models/nai_model.dart';
 import '../utils/fixed_settings_metadata.dart';
 import 'nai_request_builder.dart';
@@ -314,7 +315,8 @@ class NovelAIService {
             unsentNegativeKey: sanitizePromptForNai(negativePrompt),
             unsentCharacterNegativesKey: [
               // Matched by position on import: only the characters sent.
-              for (final c in characters)
+              for (final c in ActiveCharacters.of(characters, interactions)
+                  .characters)
                 sanitizePromptForNai(c.uc),
             ],
           },

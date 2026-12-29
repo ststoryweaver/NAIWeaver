@@ -14,6 +14,8 @@ import '../../director_ref/models/director_reference.dart';
 import '../../director_ref/services/reference_image_processor.dart';
 import '../../generation/models/nai_character.dart';
 import '../../generation/providers/generation_notifier.dart';
+import '../../generation/services/active_characters.dart';
+import '../../generation/widgets/character_toggle.dart';
 import '../../characters/providers/character_library_notifier.dart';
 import '../providers/preset_notifier.dart';
 
@@ -616,9 +618,20 @@ class _PresetManagerContentState extends State<_PresetManagerContent> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          l.presetCharacterN(index + 1),
-                          style: TextStyle(color: t.textTertiary, fontSize: t.fontSize(8), fontWeight: FontWeight.bold),
+                        Expanded(
+                          child: Text(
+                            l.presetCharacterN(index + 1),
+                            style: TextStyle(color: t.textTertiary, fontSize: t.fontSize(8), fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                        CharacterToggle(
+                          enabled: char.enabled,
+                          onChanged: (on) {
+                            final updated = List<NaiCharacter>.from(preset.characters);
+                            updated[index] = char.copyWith(enabled: on);
+                            notifier.updateCurrentPreset(characters: updated);
+                          },
+                          name: char.name.isNotEmpty ? char.name : l.presetCharacterN(index + 1),
                         ),
                         IconButton(
                           icon: Icon(Icons.close, size: 12, color: t.textDisabled),
@@ -649,7 +662,7 @@ class _PresetManagerContentState extends State<_PresetManagerContent> {
                       initialValue: char.prompt,
                       onChanged: (val) {
                         final updated = List<NaiCharacter>.from(preset.characters);
-                        updated[index] = NaiCharacter(prompt: val, uc: char.uc, center: char.center);
+                        updated[index] = char.copyWith(prompt: val);
                         notifier.updateCurrentPreset(characters: updated);
                       },
                       t: t,
@@ -660,7 +673,7 @@ class _PresetManagerContentState extends State<_PresetManagerContent> {
                       initialValue: char.uc,
                       onChanged: (val) {
                         final updated = List<NaiCharacter>.from(preset.characters);
-                        updated[index] = NaiCharacter(prompt: char.prompt, uc: val, center: char.center);
+                        updated[index] = char.copyWith(uc: val);
                         notifier.updateCurrentPreset(characters: updated);
                       },
                       t: t,
@@ -678,7 +691,8 @@ class _PresetManagerContentState extends State<_PresetManagerContent> {
             spacing: 8,
             runSpacing: 8,
             children: preset.interactions.map((interaction) {
-              return Container(
+              final sent = isInteractionSent(interaction, preset.characters);
+              final chip = Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
                   color: t.borderSubtle,
@@ -688,11 +702,15 @@ class _PresetManagerContentState extends State<_PresetManagerContent> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    if (!sent) ...[
+                      Icon(Icons.link_off, size: 12, color: t.textTertiary),
+                      const SizedBox(width: 4),
+                    ],
                     Text(
                       interaction.type == InteractionType.mutual
                           ? "${interaction.sourceCharacterIndices.map((i) => i + 1).join(' \u2194 ')}: ${interaction.actionName.toUpperCase()}"
                           : "${interaction.sourceCharacterIndices.map((i) => i + 1).join(',')} -> ${interaction.targetCharacterIndices.map((i) => i + 1).join(',')}: ${interaction.actionName.toUpperCase()}",
-                      style: TextStyle(color: t.textSecondary, fontSize: t.fontSize(8)),
+                      style: TextStyle(color: sent ? t.textSecondary : t.textTertiary, fontSize: t.fontSize(8)),
                     ),
                     const SizedBox(width: 4),
                     InkWell(
@@ -705,6 +723,9 @@ class _PresetManagerContentState extends State<_PresetManagerContent> {
                   ],
                 ),
               );
+              return sent
+                  ? chip
+                  : Tooltip(message: l.charEditorInteractionOff, child: chip);
             }).toList(),
           ),
         ],

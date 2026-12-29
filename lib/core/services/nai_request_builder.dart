@@ -1,4 +1,5 @@
 import '../../features/generation/models/nai_character.dart';
+import '../../features/generation/services/active_characters.dart';
 import '../models/nai_model.dart';
 
 /// Strips backslashes from a prompt before it reaches the NovelAI API.
@@ -82,10 +83,12 @@ Map<String, dynamic> buildNaiGenerateBody({
   String inputPrompt = sanitizePromptForNai(
       '${promptPrefix ?? ''}$prompt$alphaTag${promptSuffix ?? ''}');
 
-  // Cap characters at what the model accepts.
-  final effectiveCharacters = characters.length > caps.maxCharacters
-      ? characters.sublist(0, caps.maxCharacters)
-      : characters;
+  // Leave out characters that are off (before the cap, so they don't use up
+  // places), then cap at what the model accepts.
+  final active = ActiveCharacters.of(characters, interactions);
+  final effectiveCharacters = active.characters.length > caps.maxCharacters
+      ? active.characters.sublist(0, caps.maxCharacters)
+      : active.characters;
 
   // NovelAI's web UI collects quoted strings from the base prompt *and*
   // every character prompt, then appends them as a `teXt:` block at the
@@ -117,7 +120,7 @@ Map<String, dynamic> buildNaiGenerateBody({
     final character = effectiveCharacters[i];
     String caption = character.prompt;
 
-    for (final interaction in interactions) {
+    for (final interaction in active.interactions) {
       if (interaction.type == InteractionType.mutual) {
         if (interaction.sourceCharacterIndices.contains(i)) {
           caption = 'mutual#${interaction.actionName}, $caption';
@@ -218,7 +221,7 @@ Map<String, dynamic> buildNaiGenerateBody({
         'base_caption': inputPrompt,
         'char_captions': charCaptions,
       },
-      'use_coords': useCoords ?? isMultiCharacter,
+      'use_coords': active.useCoords(useCoords) ?? isMultiCharacter,
       'use_order': true,
     },
     'v4_negative_prompt': {

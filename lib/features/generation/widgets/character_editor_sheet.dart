@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../../core/l10n/l10n_extensions.dart';
 import '../../../core/services/preferences_service.dart';
 import '../../../core/theme/theme_extensions.dart';
 import '../../../core/utils/resizable_lines.dart';
@@ -15,6 +16,8 @@ import '../../../core/utils/tag_suggestion_helper.dart';
 import '../providers/generation_notifier.dart';
 import '../../characters/providers/character_library_notifier.dart';
 import '../models/nai_character.dart';
+import 'character_toggle.dart';
+import 'effort_controls.dart';
 import 'nai_grid_selector.dart';
 
 class CharacterEditorSheet extends StatefulWidget {
@@ -42,6 +45,7 @@ class _CharacterEditorSheetState extends State<CharacterEditorSheet> {
   late FocusNode _promptFocusNode;
   late FocusNode _ucFocusNode;
   late NaiCoordinate _coordinate;
+  late bool _enabled;
 
   List<DanbooruTag> _promptSuggestions = [];
   List<DanbooruTag> _ucSuggestions = [];
@@ -64,6 +68,7 @@ class _CharacterEditorSheetState extends State<CharacterEditorSheet> {
     _promptFocusNode = FocusNode();
     _ucFocusNode = FocusNode();
     _coordinate = widget.character.center;
+    _enabled = widget.character.enabled;
     _promptController.addListener(_updatePromptSuggestions);
     _ucController.addListener(_updateUcSuggestions);
     _promptLines =
@@ -140,11 +145,12 @@ class _CharacterEditorSheetState extends State<CharacterEditorSheet> {
   void _saveChanges() {
     if (_saved || _deleted) return;
     _saved = true;
-    widget.onSave(NaiCharacter(
+    widget.onSave(widget.character.copyWith(
       name: _nameController.text,
       prompt: _promptController.text,
       uc: _ucController.text,
       center: _coordinate,
+      enabled: _enabled,
     ));
   }
 
@@ -192,15 +198,26 @@ class _CharacterEditorSheetState extends State<CharacterEditorSheet> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'CHARACTER ${widget.index + 1} EDITOR',
-                style: TextStyle(
-                  fontWeight: FontWeight.w900,
-                  fontSize: t.fontSize(12),
-                  letterSpacing: 4,
-                  color: t.textPrimary,
+              Expanded(
+                child: Text(
+                  'CHARACTER ${widget.index + 1} EDITOR',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: t.fontSize(12),
+                    letterSpacing: 4,
+                    color: t.textPrimary,
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
+              CharacterToggle(
+                enabled: _enabled,
+                onChanged: (on) => setState(() => _enabled = on),
+                name: _nameController.text.isNotEmpty
+                    ? _nameController.text
+                    : context.l.charEditorCharacterN(widget.index + 1),
+              ),
+              const SizedBox(width: 8),
               IconButton(
                 onPressed: () {
                   _deleted = true;
@@ -213,6 +230,7 @@ class _CharacterEditorSheetState extends State<CharacterEditorSheet> {
               ),
             ],
           ),
+          if (!_enabled) EffortNote(context.l.charEditorOffNote),
           const SizedBox(height: 24),
           Text(
             'CHARACTER NAME',
@@ -315,6 +333,7 @@ class _CharacterEditorSheetState extends State<CharacterEditorSheet> {
               minLines: 1,
             ),
           ),
+          const NegativeNotSentNote(forCharacter: true),
           TagSuggestionOverlay(
             suggestions: _ucSuggestions,
             onTagSelected: (tag) => _onTagSelected(_ucController, tag),
@@ -360,6 +379,7 @@ class _CharacterEditorSheetState extends State<CharacterEditorSheet> {
                     freeform: gen?.model.caps.freeformPosition ?? false,
                     aspectRatio: gen != null && gen.height > 0 ? gen.width / gen.height : 1,
                     selectedCoordinate: _coordinate,
+                    active: _enabled,
                     onCoordinateSelected: (coord) {
                       setState(() => _coordinate = coord);
                     },

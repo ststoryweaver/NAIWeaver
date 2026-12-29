@@ -655,7 +655,7 @@ class _Img2ImgEditorState extends State<Img2ImgEditor> {
         styleNegativeContent: styleResult.negative,
         characters: genState.characters,
         interactions: genState.interactions,
-        useCoords: genState.characters.isNotEmpty ? !genState.autoPositioning : false,
+        useCoords: genState.characters.any((c) => c.enabled) ? !genState.autoPositioning : false,
         focusedInpaint: prefs.focusedInpaint,
         focusContext: prefs.focusedInpaintContext,
       );

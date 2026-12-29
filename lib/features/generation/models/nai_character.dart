@@ -92,11 +92,15 @@ class NaiCharacter {
   final String uc;
   final NaiCoordinate center;
 
+  /// Off characters are kept but not sent (see `ActiveCharacters`).
+  final bool enabled;
+
   NaiCharacter({
     this.name = '',
     required this.prompt,
     required this.uc,
     required this.center,
+    this.enabled = true,
   });
 
   factory NaiCharacter.fromJson(Map<String, dynamic> json) => NaiCharacter(
@@ -104,6 +108,8 @@ class NaiCharacter {
         prompt: json['prompt'],
         uc: json['uc'],
         center: NaiCoordinate.fromJson(json['center']),
+        // Missing in anything saved before characters could be turned off.
+        enabled: json['enabled'] != false,
       );
 
   Map<String, dynamic> toJson() => {
@@ -111,6 +117,7 @@ class NaiCharacter {
         'prompt': prompt,
         'uc': uc,
         'center': center.toJson(),
+        'enabled': enabled,
       };
 
   NaiCharacter copyWith({
@@ -118,12 +125,14 @@ class NaiCharacter {
     String? prompt,
     String? uc,
     NaiCoordinate? center,
+    bool? enabled,
   }) {
     return NaiCharacter(
       name: name ?? this.name,
       prompt: prompt ?? this.prompt,
       uc: uc ?? this.uc,
       center: center ?? this.center,
+      enabled: enabled ?? this.enabled,
     );
   }
 

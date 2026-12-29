@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../../core/l10n/l10n_extensions.dart';
 import '../../../core/theme/theme_extensions.dart';
 import '../../../core/utils/responsive.dart';
 import '../providers/generation_notifier.dart';
@@ -9,7 +10,11 @@ import 'character_editor_sheet.dart';
 import 'action_interaction_sheet.dart';
 
 class CharacterShelf extends StatelessWidget {
-  const CharacterShelf({super.key});
+  /// Wrap onto more lines instead of scrolling sideways, for narrow panels
+  /// where a mouse could not reach the last chips.
+  final bool wrap;
+
+  const CharacterShelf({super.key, this.wrap = false});
 
   void _openEditor(BuildContext context, GenerationNotifier notifier, int index,
       NaiCharacter character) {
@@ -59,77 +64,97 @@ class CharacterShelf extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Selector<GenerationNotifier,
-        (List<NaiCharacter>, List<NaiInteraction>, bool)>(
+        (List<NaiCharacter>, List<NaiInteraction>, bool, int)>(
       selector: (_, n) => (
         n.state.characters,
         n.state.interactions,
         n.state.autoPositioning,
+        n.state.model.maxCharacters,
       ),
       builder: (context, data, _) {
         final notifier = context.read<GenerationNotifier>();
         final characters = data.$1;
         final interactions = data.$2;
         final autoPositioning = data.$3;
+        final canAdd = characters.length < data.$4;
 
         // Total items: [autoChip] + char1, link1-2, char2, link2-3, ..., charN, [addButton]
         final hasAutoChip = characters.isNotEmpty;
         int itemCount = characters.isNotEmpty ? (characters.length * 2) - 1 : 0;
         if (hasAutoChip) itemCount += 1; // AUTO chip
-        if (characters.length < 6) {
+        if (canAdd) {
           itemCount += 1; // Add character button
         }
 
         final mobile = isMobile(context);
+        Widget buildItem(BuildContext context, int index) {
+          // AUTO chip is the first item when characters exist
+          if (hasAutoChip && index == 0) {
+            return _AutoPositionChip(
+              isActive: autoPositioning,
+              onTap: () => notifier.setAutoPositioning(!autoPositioning),
+            );
+          }
+
+          // Adjust index for the AUTO chip offset
+          final adjustedIndex = hasAutoChip ? index - 1 : index;
+
+          // Check if it's the "Add Character" button
+          if (canAdd && index == itemCount - 1) {
+            return _AddCharacterButton(onTap: notifier.addCharacter);
+          }
+
+          // Even indices are character chips (0, 2, 4...)
+          // Odd indices are link buttons (1, 3, 5...)
+          if (adjustedIndex.isEven) {
+            final charIndex = adjustedIndex ~/ 2;
+            return CharacterChip(
+              index: charIndex,
+              character: characters[charIndex],
+              onTap: () => _openEditor(context, notifier, charIndex, characters[charIndex]),
+              onLongPress: () => notifier.removeCharacter(charIndex),
+              onToggle: (on) => notifier.setCharacterEnabled(charIndex, on),
+            );
+          } else {
+            final charIndex1 = adjustedIndex ~/ 2;
+            final charIndex2 = charIndex1 + 1;
+            final hasInteraction = interactions.any((i) =>
+                (i.sourceCharacterIndices.contains(charIndex1) && i.targetCharacterIndices.contains(charIndex2)) ||
+                (i.sourceCharacterIndices.contains(charIndex2) && i.targetCharacterIndices.contains(charIndex1)) ||
+                (i.type == InteractionType.mutual && i.sourceCharacterIndices.contains(charIndex1) && i.sourceCharacterIndices.contains(charIndex2)));
+
+            return _LinkButton(
+              isActive: hasInteraction,
+              isPaused: hasInteraction &&
+                  !(characters[charIndex1].enabled &&
+                      characters[charIndex2].enabled),
+              onTap: () => _openInteractionEditor(context, notifier, charIndex1, charIndex2),
+            );
+          }
+        }
+
         return AnimatedSize(
           duration: const Duration(milliseconds: 200),
           child: Container(
-            height: mobile ? 40 : 28,
+            height: wrap ? null : (mobile ? 40 : 28),
             margin: const EdgeInsets.only(top: 4, bottom: 4),
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              itemCount: itemCount,
-              itemBuilder: (context, index) {
-                // AUTO chip is the first item when characters exist
-                if (hasAutoChip && index == 0) {
-                  return _AutoPositionChip(
-                    isActive: autoPositioning,
-                    onTap: () => notifier.setAutoPositioning(!autoPositioning),
-                  );
-                }
-
-                // Adjust index for the AUTO chip offset
-                final adjustedIndex = hasAutoChip ? index - 1 : index;
-
-                // Check if it's the "Add Character" button
-                if (characters.length < 6 && index == itemCount - 1) {
-                  return _AddCharacterButton(onTap: notifier.addCharacter);
-                }
-
-                // Even indices are character chips (0, 2, 4...)
-                // Odd indices are link buttons (1, 3, 5...)
-                if (adjustedIndex.isEven) {
-                  final charIndex = adjustedIndex ~/ 2;
-                  return CharacterChip(
-                    index: charIndex,
-                    character: characters[charIndex],
-                    onTap: () => _openEditor(context, notifier, charIndex, characters[charIndex]),
-                    onLongPress: () => notifier.removeCharacter(charIndex),
-                  );
-                } else {
-                  final charIndex1 = adjustedIndex ~/ 2;
-                  final charIndex2 = charIndex1 + 1;
-                  final hasInteraction = interactions.any((i) =>
-                      (i.sourceCharacterIndices.contains(charIndex1) && i.targetCharacterIndices.contains(charIndex2)) ||
-                      (i.sourceCharacterIndices.contains(charIndex2) && i.targetCharacterIndices.contains(charIndex1)) ||
-                      (i.type == InteractionType.mutual && i.sourceCharacterIndices.contains(charIndex1) && i.sourceCharacterIndices.contains(charIndex2)));
-
-                  return _LinkButton(
-                    isActive: hasInteraction,
-                    onTap: () => _openInteractionEditor(context, notifier, charIndex1, charIndex2),
-                  );
-                }
-              },
-            ),
+            child: wrap
+                ? Wrap(
+                    runSpacing: 6,
+                    children: [
+                      for (var i = 0; i < itemCount; i++)
+                        // A min-size row keeps each item at its own width.
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [buildItem(context, i)],
+                        ),
+                    ],
+                  )
+                : ListView.builder(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: itemCount,
+                    itemBuilder: buildItem,
+                  ),
           ),
         );
       },
@@ -139,28 +164,42 @@ class CharacterShelf extends StatelessWidget {
 
 class _LinkButton extends StatelessWidget {
   final bool isActive;
+
+  /// Linked, but not sent because one of the two characters is off.
+  final bool isPaused;
   final VoidCallback onTap;
 
-  const _LinkButton({required this.isActive, required this.onTap});
+  const _LinkButton({
+    required this.isActive,
+    required this.isPaused,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
     final t = context.t;
     final mobile = isMobile(context);
-    return InkWell(
+    final button = InkWell(
       onTap: onTap,
       child: SizedBox(
         width: mobile ? 24 : 16,
         height: mobile ? 40 : 28,
         child: Center(
           child: Icon(
-            Icons.link,
+            isPaused ? Icons.link_off : Icons.link,
             size: mobile ? 18 : 14,
-            color: isActive ? t.accentSuccess : t.textPrimary,
+            color: isPaused
+                ? t.textTertiary
+                : isActive
+                    ? t.accentSuccess
+                    : t.textPrimary,
           ),
         ),
       ),
     );
+    return isPaused
+        ? Tooltip(message: context.l.charEditorInteractionOff, child: button)
+        : button;
   }
 }
 
@@ -222,6 +261,7 @@ class _AddCharacterButton extends StatelessWidget {
         borderRadius: BorderRadius.circular(4),
         child: Container(
           width: mobile ? 40 : 32,
+          height: mobile ? 40 : 28,
           decoration: BoxDecoration(
             color: t.textMinimal,
             borderRadius: BorderRadius.circular(4),

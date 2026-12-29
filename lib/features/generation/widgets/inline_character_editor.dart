@@ -20,6 +20,9 @@ import '../models/nai_character.dart';
 import '../models/character_preset.dart';
 import '../providers/generation_notifier.dart';
 import '../../characters/providers/character_library_notifier.dart';
+import '../services/active_characters.dart';
+import 'character_toggle.dart';
+import 'effort_controls.dart';
 import 'nai_grid_selector.dart';
 import 'action_interaction_sheet.dart';
 
@@ -101,43 +104,64 @@ class InlineCharacterEditor extends StatelessWidget {
 
         final mode = editorState.characterEditorMode;
         final isExpanded = mode == 'expanded';
+        final overLimit =
+            editorState.characters.where((c) => c.enabled).length > editorState.maxCharacters;
+        final limitNote = Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(
+            l.charEditorOnlyFirstSent(editorState.maxCharacters),
+            style: TextStyle(
+              fontSize: t.fontSize(mobile ? 9 : 8),
+              color: t.accentCharacter,
+              letterSpacing: 1,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        );
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Header: label + mode chips + auto chip
-            Row(
+            // Wraps on narrow phones or large text, so the title stays whole.
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Flexible(
-                  child: Text(l.charEditorTitle.toUpperCase(), style: labelStyle),
+                Text(l.charEditorTitle.toUpperCase(), style: labelStyle),
+                Wrap(
+                  spacing: 4,
+                  runSpacing: 8,
+                  children: [
+                    _ModeChip(
+                      label: l.charEditorExpanded,
+                      isSelected: isExpanded,
+                      onTap: () => notifier.setCharacterEditorMode('expanded'),
+                      t: t,
+                      mobile: mobile,
+                    ),
+                    _ModeChip(
+                      label: l.charEditorCompact,
+                      isSelected: !isExpanded,
+                      onTap: () => notifier.setCharacterEditorMode('compact'),
+                      t: t,
+                      mobile: mobile,
+                    ),
+                    if (isExpanded && editorState.characters.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 4),
+                        child: _ModeChip(
+                          label: l.charEditorAutoPosition,
+                          isSelected: editorState.autoPositioning,
+                          onTap: () => notifier.setAutoPositioning(!editorState.autoPositioning),
+                          t: t,
+                          accentColor: t.accentCharacter,
+                          mobile: mobile,
+                        ),
+                      ),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                _ModeChip(
-                  label: l.charEditorExpanded,
-                  isSelected: isExpanded,
-                  onTap: () => notifier.setCharacterEditorMode('expanded'),
-                  t: t,
-                  mobile: mobile,
-                ),
-                const SizedBox(width: 4),
-                _ModeChip(
-                  label: l.charEditorCompact,
-                  isSelected: !isExpanded,
-                  onTap: () => notifier.setCharacterEditorMode('compact'),
-                  t: t,
-                  mobile: mobile,
-                ),
-                if (isExpanded && editorState.characters.isNotEmpty) ...[
-                  const SizedBox(width: 8),
-                  _ModeChip(
-                    label: l.charEditorAutoPosition,
-                    isSelected: editorState.autoPositioning,
-                    onTap: () => notifier.setAutoPositioning(!editorState.autoPositioning),
-                    t: t,
-                    accentColor: t.accentCharacter,
-                    mobile: mobile,
-                  ),
-                ],
               ],
             ),
 
@@ -152,6 +176,7 @@ class InlineCharacterEditor extends StatelessWidget {
                   fontStyle: FontStyle.italic,
                 ),
               ),
+              if (overLimit) limitNote,
             ],
 
             if (isExpanded) ...[
@@ -170,19 +195,9 @@ class InlineCharacterEditor extends StatelessWidget {
                 if (i < editorState.characters.length - 1) const SizedBox(height: 8),
               ],
 
+              if (overLimit) limitNote,
+
               // Add character button
-              if (editorState.characters.length > editorState.maxCharacters) ...[
-                const SizedBox(height: 8),
-                Text(
-                  'Only the first ${editorState.maxCharacters} characters are sent on this model',
-                  style: TextStyle(
-                    fontSize: t.fontSize(mobile ? 9 : 8),
-                    color: t.accentCharacter,
-                    letterSpacing: 1,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
               if (editorState.characters.length < editorState.maxCharacters) ...[
                 const SizedBox(height: 8),
                 _AddCharacterButton(
@@ -443,9 +458,15 @@ class _CharacterCardState extends State<_CharacterCard> {
       if (!mounted) return;
       _syncing = true;
       final notifier = context.read<GenerationNotifier>();
+      // Start from the stored character: it may have been turned on or off
+      // since this card was last built.
+      final stored = notifier.state.characters;
+      final current = widget.index < stored.length
+          ? stored[widget.index]
+          : widget.character;
       notifier.updateCharacter(
         widget.index,
-        widget.character.copyWith(
+        current.copyWith(
           name: _nameController.text,
           prompt: _promptController.text,
           uc: _ucController.text,
@@ -613,13 +634,14 @@ class _CharacterCardState extends State<_CharacterCard> {
       color: t.textDisabled,
     );
 
+    final enabled = widget.character.enabled;
     final displayName = widget.character.name.isNotEmpty
         ? widget.character.name.toUpperCase()
         : l.charEditorCharacterN(widget.index + 1).toUpperCase();
 
     return Container(
       decoration: BoxDecoration(
-        color: t.borderSubtle,
+        color: enabled ? t.borderSubtle : Colors.transparent,
         borderRadius: BorderRadius.circular(4),
         border: Border.all(color: t.borderMedium, width: 0.5),
       ),
@@ -646,11 +668,19 @@ class _CharacterCardState extends State<_CharacterCard> {
                         fontWeight: FontWeight.w900,
                         fontSize: t.fontSize(mobile ? 11 : 9),
                         letterSpacing: 2,
-                        color: t.textSecondary,
+                        color: enabled ? t.textSecondary : t.textTertiary,
                       ),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
+                  CharacterToggle(
+                    enabled: enabled,
+                    onChanged: (on) => context
+                        .read<GenerationNotifier>()
+                        .setCharacterEnabled(widget.index, on),
+                    name: displayName,
+                  ),
+                  const SizedBox(width: 4),
                   IconButton(
                     onPressed: () => _confirmDelete(context),
                     icon: Icon(Icons.close, size: 14, color: t.textTertiary),
@@ -676,6 +706,10 @@ class _CharacterCardState extends State<_CharacterCard> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        if (!enabled) ...[
+                          EffortNote(l.charEditorOffNote),
+                          const SizedBox(height: 8),
+                        ],
                         // Prompt field
                         TouchScrollWrap(
                           child: TextField(
@@ -684,7 +718,7 @@ class _CharacterCardState extends State<_CharacterCard> {
                             // across sessions (issue #15).
                             maxLines: _promptLines,
                             minLines: _promptLines < 2 ? _promptLines : 2,
-                            style: TextStyle(fontSize: t.fontSize(11), color: t.textSecondary, height: 1.4),
+                            style: TextStyle(fontSize: t.fontSize(11), color: enabled ? t.textSecondary : t.textTertiary, height: 1.4),
                             decoration: InputDecoration(
                               hintText: l.charEditorPromptHint.toUpperCase(),
                               hintStyle: TextStyle(fontSize: t.fontSize(9), color: t.textMinimal),
@@ -796,7 +830,7 @@ class _CharacterCardState extends State<_CharacterCard> {
                               controller: _ucController,
                               maxLines: 2,
                               minLines: 1,
-                              style: TextStyle(fontSize: t.fontSize(11), color: t.textSecondary, height: 1.4),
+                              style: TextStyle(fontSize: t.fontSize(11), color: enabled ? t.textSecondary : t.textTertiary, height: 1.4),
                               decoration: InputDecoration(
                                 hintText: l.charEditorUcHint.toUpperCase(),
                                 hintStyle: TextStyle(fontSize: t.fontSize(9), color: t.textMinimal),
@@ -808,6 +842,7 @@ class _CharacterCardState extends State<_CharacterCard> {
                               ),
                             ),
                           ),
+                          const NegativeNotSentNote(forCharacter: true),
                           if (_ucSuggestions.isNotEmpty)
                             TagSuggestionOverlay(
                               suggestions: _ucSuggestions,
@@ -841,6 +876,7 @@ class _CharacterCardState extends State<_CharacterCard> {
                                   freeform: widget.freeformPosition,
                                   aspectRatio: widget.aspectRatio,
                                   selectedCoordinate: widget.character.center,
+                                  active: enabled,
                                   onCoordinateSelected: (coord) {
                                     final notifier = context.read<GenerationNotifier>();
                                     notifier.updateCharacter(
@@ -1025,9 +1061,11 @@ class _InteractionsSection extends StatelessWidget {
           );
 
           Widget buildCharChip(int i, Set<int> selected, {Set<int>? excluded}) {
-            final name = characters[i].name.isNotEmpty
+            final baseName = characters[i].name.isNotEmpty
                 ? characters[i].name
                 : l.charEditorCharacterN(i + 1);
+            final name =
+                characters[i].enabled ? baseName : l.charEditorNameOff(baseName);
             final isSelected = selected.contains(i);
             final isExcluded = excluded?.contains(i) ?? false;
             return InkWell(
@@ -1287,10 +1325,13 @@ class _InteractionTile extends StatelessWidget {
   });
 
   String _charName(int index, BuildContext context) {
-    if (index >= 0 && index < characters.length && characters[index].name.isNotEmpty) {
-      return characters[index].name;
-    }
-    return context.l.charEditorCharacterN(index + 1);
+    final known = index >= 0 && index < characters.length;
+    final name = known && characters[index].name.isNotEmpty
+        ? characters[index].name
+        : context.l.charEditorCharacterN(index + 1);
+    return known && !characters[index].enabled
+        ? context.l.charEditorNameOff(name)
+        : name;
   }
 
   String _joinNames(List<int> indices, BuildContext context) {
@@ -1311,6 +1352,7 @@ class _InteractionTile extends StatelessWidget {
       final target = _joinNames(interaction.targetCharacterIndices, context);
       display = l.charEditorInteractionDisplay(source, target, interaction.actionName);
     }
+    final sent = isInteractionSent(interaction, characters);
 
     return InkWell(
       onTap: onTap,
@@ -1319,18 +1361,29 @@ class _InteractionTile extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          color: t.borderSubtle,
+          color: sent ? t.borderSubtle : Colors.transparent,
           borderRadius: BorderRadius.circular(4),
-          border: Border.all(color: t.accentSuccess.withValues(alpha: 0.3), width: 0.5),
-        ),
-        child: Text(
-          display,
-          style: TextStyle(
-            fontSize: t.fontSize(9),
-            color: t.textSecondary,
-            fontWeight: FontWeight.bold,
-            letterSpacing: 0.5,
+          border: Border.all(
+            color: sent
+                ? t.accentSuccess.withValues(alpha: 0.3)
+                : t.borderMedium,
+            width: 0.5,
           ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              display,
+              style: TextStyle(
+                fontSize: t.fontSize(9),
+                color: sent ? t.textSecondary : t.textTertiary,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 0.5,
+              ),
+            ),
+            if (!sent) EffortNote(l.charEditorInteractionOff),
+          ],
         ),
       ),
     );

@@ -2637,7 +2637,37 @@ class AppLocalizationsZh extends AppLocalizations {
   String get charEditorAddCharacter => '添加角色';
 
   @override
-  String get charEditorCharacterLimitReached => '已达角色上限（6）';
+  String charEditorCharacterLimitReached(int n) {
+    return '已达角色上限（$n）';
+  }
+
+  @override
+  String get charEditorOn => '开';
+
+  @override
+  String get charEditorOff => '关';
+
+  @override
+  String get charEditorTurnOff => '关闭：保留该角色，但不发送';
+
+  @override
+  String get charEditorTurnOn => '开启：重新发送该角色';
+
+  @override
+  String get charEditorOffNote => '已关闭：保留在此处，不会发送。';
+
+  @override
+  String charEditorNameOff(String name) {
+    return '$name（已关闭）';
+  }
+
+  @override
+  String get charEditorInteractionOff => '有角色关闭时不会发送';
+
+  @override
+  String charEditorOnlyFirstSent(int n) {
+    return '此模型只发送已开启角色中的前 $n 个';
+  }
 
   @override
   String charEditorDeleteConfirm(String name) {
@@ -3576,7 +3606,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get img2imgCharactersShared =>
-      '与主页面共享：此处的修改也会应用到主页面，这些角色会随每次图生图和局部重绘请求一起发送。';
+      '与主页面共享：此处的修改也会应用到主页面，已开启的角色会随每次图生图和局部重绘请求一起发送。';
 
   @override
   String get img2imgShowSource => '显示原图 — 点按切换，长按临时查看（桌面端：按住空格键）';

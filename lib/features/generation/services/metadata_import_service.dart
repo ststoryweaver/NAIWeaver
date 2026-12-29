@@ -379,16 +379,18 @@ class MetadataImportService {
           for (final entry in actionGroups.entries) {
             final g = entry.value;
             if (g.sources.isNotEmpty && g.targets.isNotEmpty) {
-              parsedInteractions.add(NaiInteraction(
-                sourceCharacterIndices: g.sources,
-                targetCharacterIndices: g.targets,
-                actionName: entry.key,
-                type: InteractionType.sourceTarget,
-              ));
+              for (final link in _splitLinks(g.sources, g.targets)) {
+                parsedInteractions.add(NaiInteraction(
+                  sourceCharacterIndices: link.sources,
+                  targetCharacterIndices: link.targets,
+                  actionName: entry.key,
+                  type: InteractionType.sourceTarget,
+                ));
+              }
             }
             if (g.mutuals.isNotEmpty) {
               parsedInteractions.add(NaiInteraction(
-                sourceCharacterIndices: g.mutuals,
+                sourceCharacterIndices: g.mutuals.toSet().toList(),
                 targetCharacterIndices: [],
                 actionName: entry.key,
                 type: InteractionType.mutual,
@@ -432,5 +434,39 @@ class MetadataImportService {
       imageBytes: bytes,
       isFuzzyMatched: isFuzzy,
     );
+  }
+
+  /// Groups the characters tagged `source#x` / `target#x` into links. The tags
+  /// don't say who belongs with whom, so everyone shares one link when that
+  /// gives the same tags. It can't when a character is in several links called
+  /// x (A hugs B, B hugs C): those are split so nobody loses a tag.
+  static List<({List<int> sources, List<int> targets})> _splitLinks(
+      List<int> sources, List<int> targets) {
+    final all = [...sources, ...targets];
+    if (all.toSet().length == all.length) {
+      return [(sources: sources, targets: targets)];
+    }
+    final links = <({List<int> sources, List<int> targets})>[];
+    final leftSources = <int>[];
+    final leftTargets = [...targets];
+    for (final s in sources) {
+      final t = leftTargets.indexWhere((t) => t != s);
+      if (t < 0) {
+        leftSources.add(s);
+      } else {
+        links.add((sources: [s], targets: [leftTargets.removeAt(t)]));
+      }
+    }
+    // Whoever has no partner left joins a link they aren't in yet.
+    ({List<int> sources, List<int> targets})? without(int c) => links
+        .where((l) => !l.sources.contains(c) && !l.targets.contains(c))
+        .firstOrNull;
+    for (final s in leftSources) {
+      without(s)?.sources.add(s);
+    }
+    for (final t in leftTargets) {
+      without(t)?.targets.add(t);
+    }
+    return links;
   }
 }

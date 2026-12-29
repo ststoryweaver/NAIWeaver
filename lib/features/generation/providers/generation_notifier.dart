@@ -49,6 +49,7 @@ import 'package:dio/dio.dart';
 import '../services/metadata_import_service.dart';
 import '../services/session_snapshot_service.dart';
 import '../services/model_settings_memory.dart';
+import '../services/active_characters.dart';
 import '../services/character_manager.dart';
 import '../services/preset_service.dart';
 
@@ -64,7 +65,7 @@ enum ApplyTagResult {
   addedCharacterCard,
 
   /// A saved character could not be added because the editor is already at the
-  /// 6-character maximum. Nothing was inserted.
+  /// model's character maximum. Nothing was inserted.
   characterLimitReached,
 }
 
@@ -809,6 +810,13 @@ class GenerationNotifier extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Turns a character on or off. Its text, position and interactions are kept.
+  void setCharacterEnabled(int index, bool enabled) {
+    if (index < 0 || index >= _state.characters.length) return;
+    updateCharacter(
+        index, _state.characters[index].copyWith(enabled: enabled));
+  }
+
   void removeCharacter(int index) {
     final result = _characterManager.removeCharacter(
       _state.characters, _state.interactions, index);
@@ -1271,9 +1279,12 @@ class GenerationNotifier extends ChangeNotifier {
       final vibePayload =
           caps.vibeTransfer ? _vibeTransferNotifier?.buildPayload() : null;
 
-      // Process wildcards in character prompts
+      // Process wildcards in character prompts. Characters that are off are
+      // dropped first so they don't advance sequential wildcards.
+      final active =
+          ActiveCharacters.of(_state.characters, _state.interactions);
       final processedCharacters =
-          await _processCharacterPrompts(_state.characters);
+          await _processCharacterPrompts(active.characters);
 
       final result = await _service.generateImage(
         prompt: finalPrompt,
@@ -1293,8 +1304,8 @@ class GenerationNotifier extends ChangeNotifier {
         promptPrefix: combinedPrefix,
         promptSuffix: combinedSuffix,
         characters: processedCharacters,
-        interactions: _state.interactions,
-        useCoords: _state.characters.isNotEmpty ? !_state.autoPositioning : false,
+        interactions: active.interactions,
+        useCoords: active.characters.isNotEmpty ? !_state.autoPositioning : false,
         directorRefImages: dirPayload?.images,
         directorRefDescriptions: dirPayload?.descriptions,
         directorRefStrengths: dirPayload?.strengths,
@@ -1536,7 +1547,7 @@ class GenerationNotifier extends ChangeNotifier {
   /// Adds [tag] (a `saved_character` suggestion) as a new character card, with
   /// its expansion as the card prompt and negative expansion as the card UC.
   /// Returns [ApplyTagResult.characterLimitReached] without mutating state when
-  /// the editor is already at the 6-character maximum.
+  /// the editor is already at the model's character maximum.
   ApplyTagResult _addSavedCharacterAsCard(DanbooruTag tag) {
     if (_state.characters.length >= _state.model.maxCharacters) {
       return ApplyTagResult.characterLimitReached;
@@ -1942,7 +1953,9 @@ class GenerationNotifier extends ChangeNotifier {
       final negativePrompt = styleNegative != null && styleNegative.isNotEmpty
           ? '$baseNegative, $styleNegative'
           : baseNegative;
-      final characters = await _processCharacterPrompts(request.characters);
+      final active =
+          ActiveCharacters.of(request.characters, request.interactions);
+      final characters = await _processCharacterPrompts(active.characters);
 
       final result = await _service.generateImage(
         prompt: prompt,
@@ -1968,8 +1981,8 @@ class GenerationNotifier extends ChangeNotifier {
         promptPrefix: request.promptPrefix,
         promptSuffix: request.promptSuffix,
         characters: characters,
-        interactions: request.interactions,
-        useCoords: request.useCoords,
+        interactions: active.interactions,
+        useCoords: active.useCoords(request.useCoords),
         directorRefImages: dirPayload?.images,
         directorRefDescriptions: dirPayload?.descriptions,
         directorRefStrengths: dirPayload?.strengths,

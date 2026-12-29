@@ -2647,7 +2647,37 @@ class AppLocalizationsJa extends AppLocalizations {
   String get charEditorAddCharacter => 'キャラクターを追加';
 
   @override
-  String get charEditorCharacterLimitReached => 'キャラクターの上限に達しました（6）';
+  String charEditorCharacterLimitReached(int n) {
+    return 'キャラクターの上限に達しました（$n）';
+  }
+
+  @override
+  String get charEditorOn => 'オン';
+
+  @override
+  String get charEditorOff => 'オフ';
+
+  @override
+  String get charEditorTurnOff => 'オフにする：キャラクターは残りますが、送信されません';
+
+  @override
+  String get charEditorTurnOn => 'オンにする：このキャラクターを再び送信します';
+
+  @override
+  String get charEditorOffNote => 'オフ：ここに残りますが、送信されません。';
+
+  @override
+  String charEditorNameOff(String name) {
+    return '$name（オフ）';
+  }
+
+  @override
+  String get charEditorInteractionOff => 'オフのキャラクターがいる間は送信されません';
+
+  @override
+  String charEditorOnlyFirstSent(int n) {
+    return 'このモデルでは、オンのキャラクターのうち先頭の$n人だけが送信されます';
+  }
 
   @override
   String charEditorDeleteConfirm(String name) {
@@ -3591,7 +3621,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get img2imgCharactersShared =>
-      'メインページと共通です。ここでの変更はメインページにも反映され、これらのキャラクターはすべてのimg2img・インペイントのリクエストに送信されます。';
+      'メインページと共通です。ここでの変更はメインページにも反映され、オンのキャラクターはすべてのimg2img・インペイントのリクエストに送信されます。';
 
   @override
   String get img2imgShowSource =>

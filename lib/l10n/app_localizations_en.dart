@@ -2696,7 +2696,38 @@ class AppLocalizationsEn extends AppLocalizations {
   String get charEditorAddCharacter => 'ADD CHARACTER';
 
   @override
-  String get charEditorCharacterLimitReached => 'Character limit reached (6)';
+  String charEditorCharacterLimitReached(int n) {
+    return 'Character limit reached ($n)';
+  }
+
+  @override
+  String get charEditorOn => 'ON';
+
+  @override
+  String get charEditorOff => 'OFF';
+
+  @override
+  String get charEditorTurnOff =>
+      'Turn off: keep this character but don\'t send it';
+
+  @override
+  String get charEditorTurnOn => 'Turn on: send this character again';
+
+  @override
+  String get charEditorOffNote => 'Off: kept here, not sent.';
+
+  @override
+  String charEditorNameOff(String name) {
+    return '$name (off)';
+  }
+
+  @override
+  String get charEditorInteractionOff => 'Not sent while a character is off';
+
+  @override
+  String charEditorOnlyFirstSent(int n) {
+    return 'Only the first $n characters that are on are sent on this model';
+  }
 
   @override
   String charEditorDeleteConfirm(String name) {
@@ -3657,7 +3688,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get img2imgCharactersShared =>
-      'Shared with the main page: changes here apply there too, and these characters are sent with every img2img and inpaint request.';
+      'Shared with the main page: changes here apply there too, and the ones that are on are sent with every img2img and inpaint request.';
 
   @override
   String get img2imgShowSource =>

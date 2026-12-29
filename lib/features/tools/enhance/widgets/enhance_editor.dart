@@ -615,7 +615,7 @@ class _EnhanceEditorState extends State<EnhanceEditor> {
     notifier.setCharacterData(
       characters: genState.characters,
       interactions: genState.interactions,
-      useCoords: genState.characters.isNotEmpty ? !genState.autoPositioning : false,
+      useCoords: genState.characters.any((c) => c.enabled) ? !genState.autoPositioning : false,
     );
   }
 

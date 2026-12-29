@@ -22,12 +22,17 @@ class NaiGridSelector extends StatelessWidget {
   /// canvas matches the output proportions. Must be > 0.
   final double aspectRatio;
 
+  /// False for a character that is off: the position is still shown and can
+  /// be changed, but as an outline rather than a filled marker.
+  final bool active;
+
   const NaiGridSelector({
     super.key,
     required this.selectedCoordinate,
     required this.onCoordinateSelected,
     this.freeform = false,
     this.aspectRatio = 1,
+    this.active = true,
   });
 
   @override
@@ -38,6 +43,7 @@ class NaiGridSelector extends StatelessWidget {
         coordinate: selectedCoordinate,
         aspectRatio: aspectRatio > 0 ? aspectRatio : 1,
         onChanged: onCoordinateSelected,
+        active: active,
       );
     }
 
@@ -83,9 +89,13 @@ class NaiGridSelector extends StatelessWidget {
       borderRadius: BorderRadius.circular(4),
       child: Container(
         decoration: BoxDecoration(
-          color: isSelected ? t.accent : t.textMinimal,
+          color: isSelected && active ? t.accent : t.textMinimal,
           borderRadius: BorderRadius.circular(4),
-          border: isSelected ? null : Border.all(color: t.textMinimal),
+          border: !isSelected
+              ? Border.all(color: t.textMinimal)
+              : active
+                  ? null
+                  : Border.all(color: t.textSecondary, width: 1.5),
         ),
       ),
     );
@@ -96,11 +106,13 @@ class _FreeformCanvas extends StatelessWidget {
   final NaiCoordinate coordinate;
   final double aspectRatio;
   final ValueChanged<NaiCoordinate> onChanged;
+  final bool active;
 
   const _FreeformCanvas({
     required this.coordinate,
     required this.aspectRatio,
     required this.onChanged,
+    required this.active,
   });
 
   static double _round3(double v) => (v * 1000).round() / 1000;
@@ -137,7 +149,8 @@ class _FreeformCanvas extends StatelessWidget {
                   painter: _FreeformPainter(
                     coordinate: coordinate,
                     guideColor: t.textMinimal,
-                    dotColor: t.accent,
+                    dotColor: active ? t.accent : t.textSecondary,
+                    filled: active,
                   ),
                   child: Align(
                     alignment: Alignment.bottomRight,
@@ -167,11 +180,13 @@ class _FreeformPainter extends CustomPainter {
   final NaiCoordinate coordinate;
   final Color guideColor;
   final Color dotColor;
+  final bool filled;
 
   const _FreeformPainter({
     required this.coordinate,
     required this.guideColor,
     required this.dotColor,
+    required this.filled,
   });
 
   @override
@@ -189,6 +204,17 @@ class _FreeformPainter extends CustomPainter {
       coordinate.x.clamp(0.0, 1.0) * size.width,
       coordinate.y.clamp(0.0, 1.0) * size.height,
     );
+    if (!filled) {
+      canvas.drawCircle(
+        center,
+        6,
+        Paint()
+          ..color = dotColor
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5,
+      );
+      return;
+    }
     canvas.drawCircle(
       center,
       9,
@@ -202,5 +228,6 @@ class _FreeformPainter extends CustomPainter {
       old.coordinate.x != coordinate.x ||
       old.coordinate.y != coordinate.y ||
       old.dotColor != dotColor ||
+      old.filled != filled ||
       old.guideColor != guideColor;
 }

@@ -94,7 +94,7 @@ class _Img2ImgSettingsPanelState extends State<Img2ImgSettingsPanel> {
               l.img2imgCharactersShared,
               style: TextStyle(color: t.textMinimal, fontSize: t.fontSize(8)),
             ),
-            const CharacterShelf(),
+            const CharacterShelf(wrap: true),
             const SizedBox(height: 16),
 
             // Strength slider

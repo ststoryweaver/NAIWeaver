@@ -78,40 +78,68 @@ class CharacterManager {
     return (characters: updatedChars, interactions: updatedInteractions);
   }
 
-  /// Update or add an interaction. Returns updated interactions list.
+  /// Add an interaction, or put it in place of [replacing], the one the user
+  /// opened. Returns updated interactions list.
+  ///
+  /// Links may share an action name, so [replacing] is found by identity: if
+  /// the list changed meanwhile, the same positions could be other characters.
+  /// An edit whose original is gone is kept as a new link. A link that already
+  /// exists (see [_sameLink]) is never stored twice.
   List<NaiInteraction> updateInteraction(
     List<NaiInteraction> current,
     NaiInteraction interaction, {
     NaiInteraction? replacing,
   }) {
     final updated = List<NaiInteraction>.from(current);
+    final index = updated.indexWhere((i) => identical(i, replacing));
 
-    // Find existing by identity match (same action + overlapping participants) or explicit replacing reference
-    final existingIndex = replacing != null
-        ? updated.indexWhere((i) =>
-            i.actionName == replacing.actionName && i.type == replacing.type)
-        : updated.indexWhere((i) => i.actionName == interaction.actionName);
-
-    if (existingIndex >= 0) {
-      if (interaction.actionName.isEmpty) {
-        updated.removeAt(existingIndex);
-      } else {
-        updated[existingIndex] = interaction;
-      }
-    } else if (interaction.actionName.isNotEmpty) {
-      updated.add(interaction);
+    if (interaction.actionName.isEmpty) {
+      if (index >= 0) updated.removeAt(index);
+      return updated;
     }
 
+    // The sheet also saves when it is closed without a change. That must not
+    // touch other links, or bring back one that is gone.
+    if (replacing != null && _sameLink(interaction, replacing)) {
+      // Rewrites an old split mutual pair if the user re-picked the direction.
+      if (index >= 0) updated[index] = interaction;
+      return updated;
+    }
+
+    final duplicate = updated.indexWhere(
+        (i) => !identical(i, replacing) && _sameLink(i, interaction));
+    if (index >= 0) {
+      updated[index] = interaction;
+      if (duplicate >= 0) updated.removeAt(duplicate);
+    } else if (duplicate >= 0) {
+      updated[duplicate] = interaction;
+    } else {
+      updated.add(interaction);
+    }
     return updated;
   }
 
-  /// Remove an interaction. Returns updated interactions list.
+  /// Remove exactly this interaction, found by identity like in
+  /// [updateInteraction]. Returns updated interactions list.
   List<NaiInteraction> removeInteraction(
       List<NaiInteraction> current, NaiInteraction interaction) {
-    final updated = List<NaiInteraction>.from(current);
-    updated.removeWhere(
-        (i) => i.actionName == interaction.actionName && i.type == interaction.type);
-    return updated;
+    return current.where((i) => !identical(i, interaction)).toList();
+  }
+
+  /// Same action, type and characters. A to B is not B to A, but a mutual
+  /// link has no order, and old saves split its pair over both lists.
+  static bool _sameLink(NaiInteraction a, NaiInteraction b) {
+    if (a.actionName != b.actionName || a.type != b.type) return false;
+    if (a.type == InteractionType.mutual) {
+      return setEquals(
+        {...a.sourceCharacterIndices, ...a.targetCharacterIndices},
+        {...b.sourceCharacterIndices, ...b.targetCharacterIndices},
+      );
+    }
+    return setEquals(a.sourceCharacterIndices.toSet(),
+            b.sourceCharacterIndices.toSet()) &&
+        setEquals(a.targetCharacterIndices.toSet(),
+            b.targetCharacterIndices.toSet());
   }
 
   /// Apply a character preset to a character at [charIndex].

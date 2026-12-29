@@ -4999,8 +4999,56 @@ abstract class AppLocalizations {
   /// No description provided for @charEditorCharacterLimitReached.
   ///
   /// In en, this message translates to:
-  /// **'Character limit reached (6)'**
-  String get charEditorCharacterLimitReached;
+  /// **'Character limit reached ({n})'**
+  String charEditorCharacterLimitReached(int n);
+
+  /// No description provided for @charEditorOn.
+  ///
+  /// In en, this message translates to:
+  /// **'ON'**
+  String get charEditorOn;
+
+  /// No description provided for @charEditorOff.
+  ///
+  /// In en, this message translates to:
+  /// **'OFF'**
+  String get charEditorOff;
+
+  /// No description provided for @charEditorTurnOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off: keep this character but don\'t send it'**
+  String get charEditorTurnOff;
+
+  /// No description provided for @charEditorTurnOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on: send this character again'**
+  String get charEditorTurnOn;
+
+  /// No description provided for @charEditorOffNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Off: kept here, not sent.'**
+  String get charEditorOffNote;
+
+  /// No description provided for @charEditorNameOff.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} (off)'**
+  String charEditorNameOff(String name);
+
+  /// No description provided for @charEditorInteractionOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent while a character is off'**
+  String get charEditorInteractionOff;
+
+  /// No description provided for @charEditorOnlyFirstSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the first {n} characters that are on are sent on this model'**
+  String charEditorOnlyFirstSent(int n);
 
   /// No description provided for @charEditorDeleteConfirm.
   ///
@@ -6748,7 +6796,7 @@ abstract class AppLocalizations {
   /// No description provided for @img2imgCharactersShared.
   ///
   /// In en, this message translates to:
-  /// **'Shared with the main page: changes here apply there too, and these characters are sent with every img2img and inpaint request.'**
+  /// **'Shared with the main page: changes here apply there too, and the ones that are on are sent with every img2img and inpaint request.'**
   String get img2imgCharactersShared;
 
   /// No description provided for @img2imgShowSource.

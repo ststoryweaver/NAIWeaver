@@ -461,12 +461,12 @@ class _SimpleGeneratorAppState extends State<SimpleGeneratorApp> with SingleTick
   }
 
   /// Applies a main-prompt tag suggestion and surfaces the one outcome that
-  /// needs user feedback: hitting the 6-character cap while routing a saved
+  /// needs user feedback: hitting the model's character cap while routing a saved
   /// character to the editor.
   void _applyMainTagSuggestion(GenerationNotifier notifier, DanbooruTag tag) {
     final result = notifier.applyTagSuggestion(tag);
     if (result == ApplyTagResult.characterLimitReached && mounted) {
-      showErrorSnackBar(context, context.l.charEditorCharacterLimitReached);
+      showErrorSnackBar(context, context.l.charEditorCharacterLimitReached(notifier.state.model.maxCharacters));
     }
   }
 
