@@ -16,8 +16,15 @@ typedef EnhanceRenderSettings = ({
   bool transparentBackground,
 });
 
+/// An enhanced image with the source it was made from.
+typedef EnhanceResult = ({Uint8List bytes, Uint8List sourceBytes});
+
 class EnhanceNotifier extends ChangeNotifier {
   NovelAIService? _service;
+
+  /// Identifies the running job. Replacing or clearing the source moves it on,
+  /// so a job that finishes later can tell the image it was for is gone.
+  int _job = 0;
   NaiModel _model = NaiModel.fallback;
   EnhanceRenderSettings Function()? _sessionRenderSettings;
 
@@ -29,9 +36,10 @@ class EnhanceNotifier extends ChangeNotifier {
   String _prompt = '';
   String _negativePrompt = defaultNegativePrompt;
   EnhanceConfig _config = const EnhanceConfig();
-  Uint8List? _resultBytes;
+  EnhanceResult? _result;
   bool _isProcessing = false;
   String? _error;
+  bool _errorMayBeCharged = false;
   String _status = '';
 
   String? _promptPrefix;
@@ -47,12 +55,16 @@ class EnhanceNotifier extends ChangeNotifier {
   String get prompt => _prompt;
   String get negativePrompt => _negativePrompt;
   EnhanceConfig get config => _config;
-  Uint8List? get resultBytes => _resultBytes;
+  EnhanceResult? get result => _result;
+  Uint8List? get resultBytes => _result?.bytes;
   bool get isProcessing => _isProcessing;
   String? get error => _error;
+
+  /// The failed request may have been run and charged anyway.
+  bool get errorMayBeCharged => _error != null && _errorMayBeCharged;
   String get status => _status;
   bool get hasSource => _sourceImageBytes != null;
-  bool get hasResult => _resultBytes != null;
+  bool get hasResult => _result != null;
 
   void updateService(NovelAIService? service) {
     _service = service;
@@ -178,10 +190,13 @@ class EnhanceNotifier extends ChangeNotifier {
   Future<void> setSourceImage(Uint8List bytes) async {
     final decoded = await compute(_decodeImageDimensions, bytes);
     if (decoded == null) return;
+    _job++;
+    _isProcessing = false;
+    _status = '';
     _sourceImageBytes = bytes;
     _sourceWidth = decoded.$1;
     _sourceHeight = decoded.$2;
-    _resultBytes = null;
+    _result = null;
     _error = null;
     // A source that is already near the cap has no Max, and a numeric scale
     // that would overflow the cap is not offered either.
@@ -246,21 +261,29 @@ class EnhanceNotifier extends ChangeNotifier {
     _useCoords = useCoords;
   }
 
-  Future<void> enhance() async {
-    if (_service == null || _sourceImageBytes == null) return;
+  /// Enhances the current source. The result is shown only if that source is
+  /// still loaded when it arrives, but it is returned either way: it has been
+  /// paid for, so the caller can still save it. Null when nothing was made.
+  Future<EnhanceResult?> enhance() async {
+    final source = _sourceImageBytes;
+    if (_service == null || source == null) return null;
+    final job = ++_job;
     _isProcessing = true;
     _error = null;
-    _resultBytes = null;
+    _result = null;
     _status = 'Enhancing...';
     notifyListeners();
 
     try {
       // Step 1: Resize and encode source for img2img
       final sourceBase64 = await compute(_resizeAndEncode, _ResizeParams(
-        bytes: _sourceImageBytes!,
+        bytes: source,
         width: _sourceWidth,
         height: _sourceHeight,
       ));
+      // Replaced or cleared before anything was sent: the size, prompt and
+      // settings read below are no longer this image's, and nothing is charged.
+      if (job != _job) return null;
 
       // Step 2: Generate enhanced image via img2img. A numeric scale sends
       // the scaled size (rounded to 64); Max sends the SOURCE size (also
@@ -274,7 +297,7 @@ class EnhanceNotifier extends ChangeNotifier {
 
       final render = _sessionRenderSettings?.call();
 
-      final result = await _service!.generateImage(
+      final generated = await _service!.generateImage(
         prompt: _prompt,
         negativePrompt: effectiveNegative,
         noiseSchedule: render?.noiseSchedule,
@@ -297,30 +320,47 @@ class EnhanceNotifier extends ChangeNotifier {
         model: _model,
       );
 
-      _resultBytes = result.imageBytes;
-      _status = '';
+      final result = (bytes: generated.imageBytes, sourceBytes: source);
+      if (job == _job) _result = result;
+      return result;
     } on UnauthorizedException {
-      _error = 'Authentication error: check API key';
+      if (job == _job) {
+        _error = 'Authentication error: check API key';
+        _errorMayBeCharged = false;
+      }
     } catch (e) {
-      _error = e.toString();
+      if (job == _job) {
+        _error = e.toString();
+        _errorMayBeCharged = mayHaveBeenCharged(e);
+      }
     } finally {
-      _isProcessing = false;
-      _status = '';
-      notifyListeners();
+      if (job == _job) {
+        _isProcessing = false;
+        _status = '';
+        notifyListeners();
+      }
     }
+    return null;
+  }
+
+  @override
+  void dispose() {
+    _job++;
+    super.dispose();
   }
 
   void clearResult() {
-    _resultBytes = null;
+    _result = null;
     _error = null;
     notifyListeners();
   }
 
   void clear() {
+    _job++;
     _sourceImageBytes = null;
     _sourceWidth = 0;
     _sourceHeight = 0;
-    _resultBytes = null;
+    _result = null;
     _error = null;
     _isProcessing = false;
     _status = '';

@@ -1,5 +1,5 @@
 import 'dart:io';
-import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -9,6 +9,9 @@ import '../../../core/theme/vision_tokens.dart';
 import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/widgets/vision_slider.dart';
 import '../../../core/utils/app_snackbar.dart';
+import '../../../core/utils/save_result.dart';
+import '../../../core/utils/timestamp_utils.dart';
+import '../../gallery/providers/gallery_notifier.dart';
 import '../../generation/providers/generation_notifier.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../core/models/tag_category.dart';
@@ -584,13 +587,20 @@ class _QuickTagPreviewDialogState extends State<_QuickTagPreviewDialog> {
                 width: double.infinity,
                 child: TextButton.icon(
                   onPressed: () async {
+                    // No example files in a browser: download it instead.
+                    if (kIsWeb) {
+                      final gallery = context.read<GalleryNotifier>();
+                      await saveOrShowError(context, () => gallery.saveMLResult(
+                          _imageBytes!, 'Gen_${generateTimestamp()}.png'));
+                      return;
+                    }
                     await context.read<TagLibraryNotifier>().saveExample(widget.tag, _imageBytes!);
                     if (context.mounted) {
                       showAppSnackBar(context, context.l.tagLibExampleSaved);
                     }
                   },
                   icon: Icon(Icons.save, size: 14, color: t.accentSuccess),
-                  label: Text(l.tagLibSaveAsExample, style: TextStyle(color: t.accentSuccess, fontSize: t.fontSize(10), letterSpacing: 2)),
+                  label: Text(kIsWeb ? l.commonSave : l.tagLibSaveAsExample, style: TextStyle(color: t.accentSuccess, fontSize: t.fontSize(10), letterSpacing: 2)),
                   style: TextButton.styleFrom(backgroundColor: t.borderSubtle),
                 ),
               ),

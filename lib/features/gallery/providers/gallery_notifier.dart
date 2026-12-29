@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import '../../../core/services/preferences_service.dart';
 import '../../../core/utils/image_utils.dart';
 import '../../../core/utils/unique_file_path.dart';
+import '../../../core/utils/web_download.dart';
 import '../../tools/canvas/services/canvas_gallery_service.dart';
 import '../models/gallery_album.dart';
 import '../services/album_service.dart';
@@ -492,8 +493,15 @@ class GalleryNotifier extends ChangeNotifier {
         ext.isEmpty ? 'png' : ext.substring(1));
   }
 
-  /// Save an ML-processed result (BG removal, upscale) to the output directory.
+  /// Save an ML-processed result (BG removal, upscale) to the output directory,
+  /// or download it in a browser, which has none. Throws when that fails.
   Future<void> saveMLResult(Uint8List bytes, String filename) async {
+    if (kIsWeb) {
+      if (!downloadBytes(bytes, filename)) {
+        throw StateError('the download did not start');
+      }
+      return;
+    }
     final destPath = await _freeOutputPath(filename);
     final file = File(destPath);
     await file.writeAsBytes(bytes);
@@ -510,10 +518,7 @@ class GalleryNotifier extends ChangeNotifier {
       });
       if (result != null) finalBytes = result;
     }
-    final destPath = await _freeOutputPath(filename);
-    final file = File(destPath);
-    await file.writeAsBytes(finalBytes);
-    addFile(file, DateTime.now());
+    await saveMLResult(finalBytes, filename);
   }
 
   Future<ImportResult> importFiles(

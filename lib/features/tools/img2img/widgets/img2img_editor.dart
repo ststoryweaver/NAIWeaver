@@ -665,10 +665,14 @@ class _Img2ImgEditorState extends State<Img2ImgEditor> {
         sourceImageBytes: session.sourceImageBytes,
       );
 
-      // Show result in the editor if generation succeeded
-      if (resultBytes != null) {
+      // Show the result, unless its source was replaced or cleared meanwhile
+      if (resultBytes != null &&
+          identical(
+            img2imgNotifier.session?.sourceImageBytes,
+            session.sourceImageBytes,
+          )) {
         img2imgNotifier.setResultImage(resultBytes);
-        setState(() => _showResult = true);
+        if (mounted) setState(() => _showResult = true);
       }
     } catch (e) {
       genNotifier.setLoading(false);

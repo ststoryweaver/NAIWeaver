@@ -1,4 +1,5 @@
 import '../../../../core/utils/file_picker_helper.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../../core/l10n/l10n_extensions.dart';
@@ -6,6 +7,7 @@ import '../../../../core/theme/theme_extensions.dart';
 import '../../../../core/widgets/vision_slider.dart';
 import '../../../../core/utils/app_snackbar.dart';
 import '../../../../core/utils/responsive.dart';
+import '../../../../core/utils/save_result.dart';
 import '../../../../core/utils/timestamp_utils.dart';
 import '../../../../core/widgets/comparison_slider.dart';
 import '../../../../l10n/app_localizations.dart';
@@ -258,6 +260,7 @@ class _DirectorToolsEditorState extends State<DirectorToolsEditor> {
     final t = context.t;
     final l = context.l;
     final mobile = isMobile(context);
+    final result = notifier.result;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -273,12 +276,12 @@ class _DirectorToolsEditorState extends State<DirectorToolsEditor> {
             tooltip: l.img2imgBackToPicker,
           ),
           const Spacer(),
-          if (notifier.hasResult && !context.read<GenerationNotifier>().state.autoSaveImages) ...[
+          if (result != null && !autoSavesResults(context.read<GenerationNotifier>().state.autoSaveImages)) ...[
             if (mobile)
               SizedBox(
                 height: 36,
                 child: IconButton(
-                  onPressed: () => _saveResult(notifier),
+                  onPressed: () => _saveResult(result, context.read<GalleryNotifier>(), context),
                   icon: const Icon(Icons.save_alt, size: 14),
                   tooltip: l.commonSave,
                   style: IconButton.styleFrom(
@@ -291,7 +294,7 @@ class _DirectorToolsEditorState extends State<DirectorToolsEditor> {
               SizedBox(
                 height: 36,
                 child: ElevatedButton.icon(
-                  onPressed: () => _saveResult(notifier),
+                  onPressed: () => _saveResult(result, context.read<GalleryNotifier>(), context),
                   icon: const Icon(Icons.save_alt, size: 14),
                   label: Text(l.commonSave),
                   style: ElevatedButton.styleFrom(
@@ -310,16 +313,7 @@ class _DirectorToolsEditorState extends State<DirectorToolsEditor> {
             SizedBox(
               height: 36,
               child: IconButton(
-                onPressed: notifier.isProcessing ? null : () async {
-                  final gen = context.read<GenerationNotifier>();
-                  notifier.setPrompt(_promptController.text);
-                  await notifier.process();
-                  if (notifier.hasResult && mounted) {
-                    if (gen.state.autoSaveImages) {
-                      _saveResult(notifier);
-                    }
-                  }
-                },
+                onPressed: notifier.isProcessing ? null : () => _process(notifier),
                 icon: notifier.isProcessing
                     ? SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: t.background))
                     : const Icon(Icons.auto_fix_high, size: 14),
@@ -333,16 +327,7 @@ class _DirectorToolsEditorState extends State<DirectorToolsEditor> {
             SizedBox(
               height: 36,
               child: ElevatedButton.icon(
-                onPressed: notifier.isProcessing ? null : () async {
-                  final gen = context.read<GenerationNotifier>();
-                  notifier.setPrompt(_promptController.text);
-                  await notifier.process();
-                  if (notifier.hasResult && mounted) {
-                    if (gen.state.autoSaveImages) {
-                      _saveResult(notifier);
-                    }
-                  }
-                },
+                onPressed: notifier.isProcessing ? null : () => _process(notifier),
                 icon: notifier.isProcessing
                     ? SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: t.background))
                     : const Icon(Icons.auto_fix_high, size: 14),
@@ -403,9 +388,12 @@ class _DirectorToolsEditorState extends State<DirectorToolsEditor> {
                 border: Border.all(color: t.accentDanger.withValues(alpha: 0.4)),
               ),
               child: Text(
-                notifier.error!,
+                [
+                  if (notifier.errorMayBeCharged) context.l.naiMayBeCharged,
+                  notifier.error!,
+                ].join('\n'),
                 style: TextStyle(color: t.accentDanger, fontSize: t.fontSize(9)),
-                maxLines: 3,
+                maxLines: 5,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
@@ -544,15 +532,29 @@ class _DirectorToolsEditorState extends State<DirectorToolsEditor> {
     );
   }
 
-  void _saveResult(DirectorToolsNotifier notifier) {
-    if (notifier.resultBytes == null) return;
+  Future<void> _process(DirectorToolsNotifier notifier) async {
+    final gen = context.read<GenerationNotifier>();
     final gallery = context.read<GalleryNotifier>();
-    final timestamp = generateTimestamp();
-    final toolName = notifier.selectedTool.apiValue.replaceAll('-', '');
-    gallery.saveMLResultWithMetadata(notifier.resultBytes!, 'DT_${toolName}_$timestamp.png', sourceBytes: notifier.sourceImageBytes);
+    final root = rootContextOf(context);
+    notifier.setPrompt(_promptController.text);
+    final result = await notifier.process();
+    // The image is paid for, so save it even if the source was replaced or
+    // this screen was closed in the meantime.
+    if (result != null && autoSavesResults(gen.state.autoSaveImages)) {
+      await _saveResult(result, gallery, root.mounted ? root : null);
+    }
+  }
 
-    if (mounted) {
-      showAppSnackBar(context, context.l.directorToolsSaved);
+  /// [app] is where a failure is shown.
+  Future<void> _saveResult(DirectorToolResult result, GalleryNotifier gallery, BuildContext? app) async {
+    final timestamp = generateTimestamp();
+    final toolName = result.tool.apiValue.replaceAll('-', '');
+    final name = 'DT_${toolName}_$timestamp.png';
+    final saved = await saveOrShowError(app,
+        () => gallery.saveMLResultWithMetadata(result.bytes, name, sourceBytes: result.sourceBytes));
+
+    if (saved && mounted) {
+      showAppSnackBar(context, kIsWeb ? context.l.gallerySavedTo(name) : context.l.directorToolsSaved);
     }
   }
 }

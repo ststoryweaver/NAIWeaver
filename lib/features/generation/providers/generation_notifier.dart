@@ -328,6 +328,10 @@ class GenerationNotifier extends ChangeNotifier {
   /// Metadata of the image currently on screen (null when unknown, in which
   /// case SAVE / album actions are disabled rather than writing a wrong record).
   Map<String, dynamic>? get lastMetadata => _lastMetadata;
+
+  /// Whether [saveCurrentImage] has what it needs; it does nothing otherwise.
+  bool get canSaveCurrentImage =>
+      _state.generatedImage != null && _lastMetadata != null;
   bool _imageSaved = false;
   bool get imageSaved => _imageSaved;
   String? _lastSavedBasename;
@@ -860,48 +864,70 @@ class GenerationNotifier extends ChangeNotifier {
   }
 
   Future<void> saveCurrentImage() async {
-    if (_state.generatedImage == null || _lastMetadata == null) return;
+    final image = _state.generatedImage;
+    final metadata = _lastMetadata;
+    if (image == null || metadata == null) return;
 
     // Web has no filesystem; trigger a browser download of the image (with
     // metadata injected) instead so the SAVE button isn't a silent no-op.
     if (kIsWeb) {
-      final baseName = _uniqueWebName(_buildFileName(_lastMetadata!));
-      final bytesWithMetadata = await compute(injectMetadata, {
-        'bytes': _state.generatedImage!,
-        'metadata': _lastMetadata!,
-      });
-      final ok = downloadBytes(bytesWithMetadata, '$baseName.png');
-      if (ok) {
-        _webDownloadedNames.add('$baseName.png');
-        _imageSaved = true;
-        _lastSavedBasename = '$baseName.png';
-        notifyListeners();
-      }
+      final name = await _downloadInBrowser(image, metadata);
+      if (name != null) _recordSaved(image, name);
+      notifyListeners();
       return;
     }
 
-    final savedFile = await _saveToDisk(_state.generatedImage!, _lastMetadata!);
+    final savedFile = await _saveToDisk(image, metadata);
     if (savedFile != null) {
       _galleryNotifier?.addFile(savedFile, DateTime.now());
-      _imageSaved = true;
-      _lastSavedBasename = p.basename(savedFile.path);
+      _recordSaved(image, p.basename(savedFile.path));
       notifyListeners();
 
-      await _autoExportIfEnabled(_state.generatedImage!);
+      await _autoExportIfEnabled(image, metadata: metadata);
     }
+  }
+
+  /// Downloads [image] with its record on web and returns the file name, or
+  /// null after putting the reason in the state.
+  Future<String?> _downloadInBrowser(
+      Uint8List image, Map<String, dynamic> metadata) async {
+    try {
+      final name = '${_uniqueWebName(_buildFileName(metadata))}.png';
+      final bytes = await compute(
+          injectMetadata, {'bytes': image, 'metadata': metadata});
+      if (!downloadBytes(bytes, name)) {
+        throw StateError('the download did not start');
+      }
+      _webDownloadedNames.add(name);
+      return name;
+    } catch (e) {
+      debugPrint('Save error: $e');
+      _state = _state.copyWith(errorMessage: 'SAVE FAILED: $e');
+      return null;
+    }
+  }
+
+  /// Notes that [image] was saved as [basename], unless another image took its
+  /// place in the viewer while it was being written.
+  void _recordSaved(Uint8List image, String basename) {
+    if (!identical(_state.generatedImage, image)) return;
+    _imageSaved = true;
+    _lastSavedBasename = basename;
   }
 
   /// Ensures image is saved and returns its basename for album assignment.
   Future<String?> ensureSavedAndGetBasename() async {
     if (_lastSavedBasename != null) return _lastSavedBasename;
-    if (_state.generatedImage == null || _lastMetadata == null) return null;
-    final savedFile = await _saveToDisk(_state.generatedImage!, _lastMetadata!);
+    final image = _state.generatedImage;
+    final metadata = _lastMetadata;
+    if (image == null || metadata == null) return null;
+    final savedFile = await _saveToDisk(image, metadata);
     if (savedFile != null) {
       _galleryNotifier?.addFile(savedFile, DateTime.now());
-      _imageSaved = true;
-      _lastSavedBasename = p.basename(savedFile.path);
+      final basename = p.basename(savedFile.path);
+      _recordSaved(image, basename);
       notifyListeners();
-      return _lastSavedBasename;
+      return basename;
     }
     return null;
   }
@@ -1355,9 +1381,8 @@ class GenerationNotifier extends ChangeNotifier {
         final savedFile = await _saveToDisk(result.imageBytes, result.metadata);
         if (savedFile != null) {
           _galleryNotifier?.addFile(savedFile, DateTime.now());
-          _imageSaved = true;
-          _lastSavedBasename = p.basename(savedFile.path);
-          await _autoExportIfEnabled(result.imageBytes);
+          _recordSaved(result.imageBytes, p.basename(savedFile.path));
+          await _autoExportIfEnabled(result.imageBytes, metadata: result.metadata);
         }
       }
     } on UnauthorizedException {
@@ -1612,7 +1637,12 @@ class GenerationNotifier extends ChangeNotifier {
   }
 
   /// Apply a parsed metadata result, importing only the selected categories.
-  void applyImportedMetadata(MetadataImportResult result, Set<ImportCategory> categories) {
+  ///
+  /// The viewer shows the imported file afterwards, which has no record to be
+  /// saved with. [libraryBasename] is its name when it is a file of the
+  /// library, so that it counts as saved and can be put in an album.
+  void applyImportedMetadata(MetadataImportResult result, Set<ImportCategory> categories,
+      {String? libraryBasename}) {
     if (categories.contains(ImportCategory.prompt)) {
       promptController.value = TextEditingValue(
         text: result.prompt,
@@ -1641,6 +1671,7 @@ class GenerationNotifier extends ChangeNotifier {
         ? NaiModel.tryParse(result.model)
         : null;
 
+    final imageChanged = !listEquals(result.imageBytes, _state.generatedImage);
     // Imported steps / guidance are explicit: park the current values first.
     if (!_render.overrideActive) _render.rememberEdit(_state.model.family, _currentRender);
     _state = _state.copyWith(
@@ -1664,7 +1695,7 @@ class GenerationNotifier extends ChangeNotifier {
       // Unknown / absent model id keeps the current model.
       model: importedModel,
       randomizeSeed: categories.contains(ImportCategory.seed) ? false : null,
-      generatedImage: result.imageBytes,
+      generatedImage: imageChanged ? result.imageBytes : null,
       activeStyleNames: categories.contains(ImportCategory.styles) ? result.activeStyleNames : null,
       isStyleEnabled: categories.contains(ImportCategory.styles) ? result.isStyleEnabled : null,
       characters: categories.contains(ImportCategory.characters) ? result.characters : null,
@@ -1680,6 +1711,17 @@ class GenerationNotifier extends ChangeNotifier {
       _persistModelMemory();
     }
     _syncStyleOverride();
+    // The preview is now the imported file, which must not be saved or put in
+    // an album with the previous image's record.
+    if (imageChanged) {
+      _lastMetadata = null;
+      _lastSavedBasename = null;
+      _imageSaved = false;
+    }
+    if (libraryBasename != null) {
+      _lastSavedBasename = libraryBasename;
+      _imageSaved = true;
+    }
     notifyListeners();
   }
 
@@ -1906,10 +1948,7 @@ class GenerationNotifier extends ChangeNotifier {
         if (savedFile != null) {
           savedBasename = p.basename(savedFile.path);
           _galleryNotifier?.addFile(savedFile, DateTime.now());
-          if (identical(_state.generatedImage, result.imageBytes)) {
-            _imageSaved = true;
-            _lastSavedBasename = savedBasename;
-          }
+          _recordSaved(result.imageBytes, savedBasename);
           await _autoExportIfEnabled(result.imageBytes, metadata: result.metadata);
         }
       }
@@ -2053,9 +2092,8 @@ class GenerationNotifier extends ChangeNotifier {
         final savedFile = await _saveToDisk(finalBytes, metadata, timestamp: timestamp);
         if (savedFile != null) {
           _galleryNotifier?.addFile(savedFile, DateTime.now());
-          _imageSaved = true;
-          _lastSavedBasename = p.basename(savedFile.path);
-          await _autoExportIfEnabled(finalBytes);
+          _recordSaved(finalBytes, p.basename(savedFile.path));
+          await _autoExportIfEnabled(finalBytes, metadata: metadata);
           if (srcPath != null) {
             try { await File(srcPath).delete(); } catch (_) {}
           }

@@ -4059,6 +4059,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'NovelAI\'s answer never arrived. It may have charged for this anyway: check your Anlas before trying again.';
 
   @override
+  String imageSaveFailed(String error) {
+    return 'Could not save the image: $error';
+  }
+
+  @override
   String mainImportFailed(String error) {
     return 'Failed to import settings: $error';
   }

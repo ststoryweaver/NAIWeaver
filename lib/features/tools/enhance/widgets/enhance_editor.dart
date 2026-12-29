@@ -1,10 +1,12 @@
 import '../../../../core/utils/file_picker_helper.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../../core/l10n/l10n_extensions.dart';
 import '../../../../core/theme/theme_extensions.dart';
 import '../../../../core/utils/app_snackbar.dart';
 import '../../../../core/utils/responsive.dart';
+import '../../../../core/utils/save_result.dart';
 import '../../../../core/utils/timestamp_utils.dart';
 import '../../../../core/widgets/comparison_slider.dart';
 import '../../../../core/widgets/vision_slider.dart';
@@ -260,6 +262,7 @@ class _EnhanceEditorState extends State<EnhanceEditor> {
     final t = context.t;
     final l = context.l;
     final mobile = isMobile(context);
+    final result = notifier.result;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -275,12 +278,12 @@ class _EnhanceEditorState extends State<EnhanceEditor> {
             tooltip: l.img2imgBackToPicker,
           ),
           const Spacer(),
-          if (notifier.hasResult && !context.read<GenerationNotifier>().state.autoSaveImages) ...[
+          if (result != null && !autoSavesResults(context.read<GenerationNotifier>().state.autoSaveImages)) ...[
             if (mobile)
               SizedBox(
                 height: 36,
                 child: IconButton(
-                  onPressed: () => _saveResult(notifier),
+                  onPressed: () => _saveResult(result, context.read<GalleryNotifier>(), context),
                   icon: const Icon(Icons.save_alt, size: 14),
                   tooltip: l.commonSave,
                   style: IconButton.styleFrom(
@@ -293,7 +296,7 @@ class _EnhanceEditorState extends State<EnhanceEditor> {
               SizedBox(
                 height: 36,
                 child: ElevatedButton.icon(
-                  onPressed: () => _saveResult(notifier),
+                  onPressed: () => _saveResult(result, context.read<GalleryNotifier>(), context),
                   icon: const Icon(Icons.save_alt, size: 14),
                   label: Text(l.commonSave),
                   style: ElevatedButton.styleFrom(
@@ -312,18 +315,7 @@ class _EnhanceEditorState extends State<EnhanceEditor> {
             SizedBox(
               height: 36,
               child: IconButton(
-                onPressed: notifier.isProcessing ? null : () async {
-                  final gen = context.read<GenerationNotifier>();
-                  notifier.setPrompt(_promptController.text);
-                  notifier.setNegativePrompt(_negativePromptController.text);
-                  _syncStylesAndCharacters(notifier, gen);
-                  await notifier.enhance();
-                  if (notifier.hasResult && mounted) {
-                    if (gen.state.autoSaveImages) {
-                      _saveResult(notifier);
-                    }
-                  }
-                },
+                onPressed: notifier.isProcessing ? null : () => _enhance(notifier),
                 icon: notifier.isProcessing
                     ? SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: t.background))
                     : const Icon(Icons.auto_awesome, size: 14),
@@ -337,18 +329,7 @@ class _EnhanceEditorState extends State<EnhanceEditor> {
             SizedBox(
               height: 36,
               child: ElevatedButton.icon(
-                onPressed: notifier.isProcessing ? null : () async {
-                  final gen = context.read<GenerationNotifier>();
-                  notifier.setPrompt(_promptController.text);
-                  notifier.setNegativePrompt(_negativePromptController.text);
-                  _syncStylesAndCharacters(notifier, gen);
-                  await notifier.enhance();
-                  if (notifier.hasResult && mounted) {
-                    if (gen.state.autoSaveImages) {
-                      _saveResult(notifier);
-                    }
-                  }
-                },
+                onPressed: notifier.isProcessing ? null : () => _enhance(notifier),
                 icon: notifier.isProcessing
                     ? SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: t.background))
                     : const Icon(Icons.auto_awesome, size: 14),
@@ -410,9 +391,12 @@ class _EnhanceEditorState extends State<EnhanceEditor> {
                 border: Border.all(color: t.accentDanger.withValues(alpha: 0.4)),
               ),
               child: Text(
-                notifier.error!,
+                [
+                  if (notifier.errorMayBeCharged) context.l.naiMayBeCharged,
+                  notifier.error!,
+                ].join('\n'),
                 style: TextStyle(color: t.accentDanger, fontSize: t.fontSize(9)),
-                maxLines: 3,
+                maxLines: 5,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
@@ -619,14 +603,30 @@ class _EnhanceEditorState extends State<EnhanceEditor> {
     );
   }
 
-  void _saveResult(EnhanceNotifier notifier) {
-    if (notifier.resultBytes == null) return;
+  Future<void> _enhance(EnhanceNotifier notifier) async {
+    final gen = context.read<GenerationNotifier>();
     final gallery = context.read<GalleryNotifier>();
-    final timestamp = generateTimestamp();
-    gallery.saveMLResultWithMetadata(notifier.resultBytes!, 'ENH_$timestamp.png', sourceBytes: notifier.sourceImageBytes);
+    final root = rootContextOf(context);
+    notifier.setPrompt(_promptController.text);
+    notifier.setNegativePrompt(_negativePromptController.text);
+    _syncStylesAndCharacters(notifier, gen);
+    final result = await notifier.enhance();
+    // The image is paid for, so save it even if the source was replaced or
+    // this screen was closed in the meantime.
+    if (result != null && autoSavesResults(gen.state.autoSaveImages)) {
+      await _saveResult(result, gallery, root.mounted ? root : null);
+    }
+  }
 
-    if (mounted) {
-      showAppSnackBar(context, context.l.enhanceSaved);
+  /// [app] is where a failure is shown.
+  Future<void> _saveResult(EnhanceResult result, GalleryNotifier gallery, BuildContext? app) async {
+    final timestamp = generateTimestamp();
+    final name = 'ENH_$timestamp.png';
+    final saved = await saveOrShowError(app,
+        () => gallery.saveMLResultWithMetadata(result.bytes, name, sourceBytes: result.sourceBytes));
+
+    if (saved && mounted) {
+      showAppSnackBar(context, kIsWeb ? context.l.gallerySavedTo(name) : context.l.enhanceSaved);
     }
   }
 }

@@ -21,6 +21,7 @@ import '../../../core/widgets/progress_dialog.dart';
 import '../../../core/utils/app_snackbar.dart';
 import '../../../core/utils/image_utils.dart';
 import '../../../core/utils/responsive.dart';
+import '../../../core/utils/save_result.dart';
 import '../../../core/utils/timestamp_utils.dart';
 import '../providers/gallery_notifier.dart';
 import '../services/gallery_export_target.dart';
@@ -325,8 +326,9 @@ class _GalleryScreenState extends State<GalleryScreen> {
                 onSave: (resultBytes) async {
                   final baseName = p.basenameWithoutExtension(item.file.path);
                   final ts = DateTime.now().millisecondsSinceEpoch;
-                  await gallery.saveMLResult(resultBytes, 'SEG_${baseName}_$ts.png');
-                  if (ctx.mounted) Navigator.pop(ctx);
+                  final saved = await saveOrShowError(
+                      ctx, () => gallery.saveMLResult(resultBytes, 'SEG_${baseName}_$ts.png'));
+                  if (saved && ctx.mounted) Navigator.pop(ctx);
                 },
                 onDiscard: () => Navigator.pop(ctx),
                 onSendToCanvas: (resultBytes) {
@@ -372,6 +374,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
     final gallery = context.read<GalleryNotifier>();
     final total = selectedItems.length;
     int completed = 0;
+    int saved = 0;
 
     final progress = mounted ? showProgressDialog(context, title: 'REMOVING BACKGROUNDS') : null;
 
@@ -381,7 +384,12 @@ class _GalleryScreenState extends State<GalleryScreen> {
       if (result != null) {
         final baseName = p.basenameWithoutExtension(item.file.path);
         final timestamp = generateTimestamp();
-        await gallery.saveMLResult(result, 'BG_${baseName}_$timestamp.png');
+        try {
+          await gallery.saveMLResult(result, 'BG_${baseName}_$timestamp.png');
+          saved++;
+        } catch (e) {
+          debugPrint('_GalleryScreenState._bulkRemoveBg: $e');
+        }
       }
       completed++;
       progress?.update(completed, total);
@@ -390,7 +398,8 @@ class _GalleryScreenState extends State<GalleryScreen> {
     progress?.close();
 
     if (mounted) {
-      showAppSnackBar(context, context.l.mlBgRemovedCount(completed, total));
+      final message = context.l.mlBgRemovedCount(saved, total);
+      saved == total ? showAppSnackBar(context, message) : showErrorSnackBar(context, message);
     }
     _exitSelectionMode();
   }
@@ -400,6 +409,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
     final gallery = context.read<GalleryNotifier>();
     final total = selectedItems.length;
     int completed = 0;
+    int saved = 0;
 
     final progress = mounted ? showProgressDialog(context, title: context.l.mlUpscalingImages) : null;
 
@@ -409,7 +419,12 @@ class _GalleryScreenState extends State<GalleryScreen> {
       if (result != null) {
         final baseName = p.basenameWithoutExtension(item.file.path);
         final timestamp = generateTimestamp();
-        await gallery.saveMLResult(result, 'UP_${baseName}_$timestamp.png');
+        try {
+          await gallery.saveMLResult(result, 'UP_${baseName}_$timestamp.png');
+          saved++;
+        } catch (e) {
+          debugPrint('_GalleryScreenState._bulkUpscale: $e');
+        }
       }
       completed++;
       progress?.update(completed, total);
@@ -418,7 +433,8 @@ class _GalleryScreenState extends State<GalleryScreen> {
     progress?.close();
 
     if (mounted) {
-      showAppSnackBar(context, context.l.mlUpscaledCount(completed, total));
+      final message = context.l.mlUpscaledCount(saved, total);
+      saved == total ? showAppSnackBar(context, message) : showErrorSnackBar(context, message);
     }
     _exitSelectionMode();
   }
@@ -587,7 +603,8 @@ class _GalleryScreenState extends State<GalleryScreen> {
       if (!mounted) return;
       final categories = await showImportMetadataDialog(context, result: result);
       if (categories == null || !mounted) return;
-      notifier.applyImportedMetadata(result, categories);
+      notifier.applyImportedMetadata(result, categories,
+          libraryBasename: p.basename(file.path));
       showAppSnackBar(context, 'Metadata imported to editor');
     } catch (e) {
       if (mounted) showErrorSnackBar(context, 'No metadata found');

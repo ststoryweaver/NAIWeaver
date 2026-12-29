@@ -3985,6 +3985,11 @@ class AppLocalizationsJa extends AppLocalizations {
       'NovelAIからの応答を受け取れませんでした。すでに料金が発生している可能性があります。再試行する前にAnlas残高を確認してください。';
 
   @override
+  String imageSaveFailed(String error) {
+    return '画像を保存できませんでした: $error';
+  }
+
+  @override
   String mainImportFailed(String error) {
     return '設定のインポートに失敗しました: $error';
   }

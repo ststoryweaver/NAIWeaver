@@ -221,6 +221,54 @@ void main() {
     });
   });
 
+  group('cost follows the formula on NovelAI\'s site', () {
+    // Worked out separately from the site's cost function (read 2026-12-29),
+    // not from real charges: ceil(base at 28 steps), x1.5 on V5, x strength,
+    // ceil. Medium is priced by its own rule.
+    const prices = [
+      // source, scale, strength, V4.5, V5 High (Full and Curated), V5 Medium
+      ((512, 768), 1.0, 0.5, 4, 6, 3),
+      ((832, 1216), 1.0, 0.5, 10, 15, 8),
+      ((832, 1216), 1.0, 0.7, 14, 21, 10),
+      ((832, 1216), 1.5, 0.5, 23, 35, 17),
+      ((1024, 1024), 1.5, 0.3, 14, 21, 10),
+      // 34 only if the base is rounded up before the 1.5.
+      ((1024, 1024), 1.5, 0.5, 23, 34, 17),
+      ((1024, 1536), 1.0, 0.5, 15, 23, 11),
+    ];
+    for (final ((w, h), scale, strength, v45, high, medium) in prices) {
+      test('${w}x$h, scale $scale, strength $strength', () async {
+        for (final (model, price) in [
+          (NaiModel.v45Full, v45),
+          (NaiModel.v45Curated, v45),
+          (NaiModel.v5Full, high),
+          (NaiModel.v5Curated, high),
+          (NaiModel.v5FullMedium, medium),
+        ]) {
+          final n = await _make(model: model, w: w, h: h);
+          n.setScale(scale);
+          n.setStrength(strength);
+          expect(n.estimateCost(isOpus: false).totalAnlas, price,
+              reason: model.label);
+          final (outW, outH) = n.predictedOutputSize;
+          expect(n.estimateCost(isOpus: true).totalAnlas,
+              outW * outH <= 1024 * 1024 ? 0 : price,
+              reason: '${model.label} on Opus');
+        }
+      });
+    }
+
+    test('Max is not charged the V5 surcharge twice', () async {
+      // Billed on 2026-09-09: 896x1152, 28 steps, strength 0.3 cost 27.
+      for (final model in [NaiModel.v5Full, NaiModel.v5Curated]) {
+        final n = await _make(model: model, w: 896, h: 1152);
+        n.setMaxEnhance(true);
+        n.setStrength(0.3);
+        expect(n.estimateCost(isOpus: true).totalAnlas, 27);
+      }
+    });
+  });
+
   group('Max selection', () {
     test('selecting Max wins over the numeric scale; picking a scale clears Max', () async {
       final n = await _make(model: NaiModel.v5Full, w: 832, h: 1216);

@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../l10n/l10n_extensions.dart';
 import '../ml/ml_notifier.dart';
+import '../ml/widgets/bg_removal_overlay.dart';
 import '../ml/widgets/upscale_comparison_view.dart';
 import '../services/preferences_service.dart';
 import '../theme/theme_extensions.dart';
@@ -14,6 +15,7 @@ import '../theme/vision_tokens.dart';
 import '../services/novel_ai_service.dart';
 import '../utils/app_snackbar.dart';
 import '../utils/responsive.dart';
+import '../utils/save_result.dart';
 import '../utils/timestamp_utils.dart';
 import '../../features/gallery/providers/gallery_notifier.dart';
 import '../../features/generation/providers/generation_notifier.dart';
@@ -22,6 +24,29 @@ import '../../features/tools/director_tools/providers/director_tools_notifier.da
 import '../../features/tools/img2img/providers/img2img_notifier.dart';
 import '../../features/tools/tools_hub_screen.dart';
 import '../../features/tools/cascade/providers/cascade_notifier.dart';
+
+/// Whether the SAVE button is offered: the image is still unsaved and can be
+/// saved. Auto-save does nothing on web, where SAVE is the only way to download
+/// an image, so there it makes no difference.
+@visibleForTesting
+bool shouldShowSaveButton({
+  required bool isWeb,
+  required bool autoSave,
+  required bool imageSaved,
+  required bool canSave,
+}) =>
+    !imageSaved && canSave && (isWeb || !autoSave);
+
+/// Whether the ALBUM button is offered. Albums hold library files, so the image
+/// must be one or be able to become one, which it can't on web.
+@visibleForTesting
+bool shouldShowAlbumButton({
+  required bool isWeb,
+  required bool hasAlbums,
+  required bool imageSaved,
+  required bool canSave,
+}) =>
+    !isWeb && hasAlbums && (imageSaved || canSave);
 
 /// Quick action buttons (SAVE, EDIT, REMOVE BG, UPSCALE, ENHANCE, DIRECTOR TOOLS)
 /// that float over the generated image preview on the main screen.
@@ -51,7 +76,12 @@ class QuickActionOverlay extends StatelessWidget {
     // Calculate dynamic top offsets
     double nextTop = 12;
 
-    final bool showSave = !state.autoSaveImages && !notifier.imageSaved;
+    final bool showSave = shouldShowSaveButton(
+      isWeb: kIsWeb,
+      autoSave: state.autoSaveImages,
+      imageSaved: notifier.imageSaved,
+      canSave: notifier.canSaveCurrentImage,
+    );
     final double saveTop = nextTop;
     if (showSave) nextTop += step;
 
@@ -64,7 +94,12 @@ class QuickActionOverlay extends StatelessWidget {
     if (showCopy) nextTop += step;
 
     final gallery = context.watch<GalleryNotifier>();
-    final bool showAlbum = gallery.albums.isNotEmpty;
+    final bool showAlbum = shouldShowAlbumButton(
+      isWeb: kIsWeb,
+      hasAlbums: gallery.visibleAlbums.isNotEmpty,
+      imageSaved: notifier.lastSavedBasename != null,
+      canSave: notifier.canSaveCurrentImage,
+    );
     final double albumTop = nextTop;
     if (showAlbum) nextTop += step;
 
@@ -192,14 +227,11 @@ class QuickActionOverlay extends StatelessWidget {
                       if (bgRemovalBackend == 'novelai') {
                         await _handleNovelAIBgRemoval(context, sourceBytes);
                       } else {
+                        final keep = _keepIfSwitched(context, 'BG_gen');
                         final result = await ml.removeBackground(sourceBytes);
+                        if (result != null && await keep(result, sourceBytes)) return;
                         if (result != null && context.mounted) {
-                          final gallery = context.read<GalleryNotifier>();
-                          final timestamp = generateTimestamp();
-                          await gallery.saveMLResult(result, 'BG_gen_$timestamp.png');
-                          if (context.mounted) {
-                            showAppSnackBar(context, l.mlBgRemovedAndSaved);
-                          }
+                          await _keepBgRemoval(context, result);
                         }
                       }
                     },
@@ -224,7 +256,9 @@ class QuickActionOverlay extends StatelessWidget {
                       if (upscaleBackend == 'novelai') {
                         await _handleNovelAIUpscale(context, sourceBytes, state.autoSaveImages);
                       } else {
+                        final keep = _keepIfSwitched(context, 'UP_gen');
                         final result = await ml.upscaleImage(sourceBytes);
+                        if (result != null && await keep(result, sourceBytes)) return;
                         if (result != null && context.mounted) {
                           _showUpscaleComparison(context, sourceBytes, result, state.autoSaveImages);
                         }
@@ -284,6 +318,7 @@ class QuickActionOverlay extends StatelessWidget {
   Future<void> _handleNovelAIUpscale(BuildContext context, Uint8List sourceBytes, bool autoSave) async {
     final service = context.read<GenerationNotifier>().service;
     final l = context.l;
+    final keep = _keepIfSwitched(context, 'UP_gen');
 
     try {
       final decoded = await compute(_decodeImageDimensions, sourceBytes);
@@ -324,6 +359,7 @@ class QuickActionOverlay extends StatelessWidget {
         scale: scale,
       );
 
+      if (await keep(result, sourceBytes)) return;
       if (context.mounted) {
         Navigator.of(context).pop();
         _showUpscaleComparison(context, sourceBytes, result, autoSave);
@@ -331,7 +367,7 @@ class QuickActionOverlay extends StatelessWidget {
     } catch (e) {
       if (context.mounted) {
         Navigator.of(context).pop();
-        showErrorSnackBar(context, l.naiUpscaleFailed);
+        showErrorSnackBar(context, l.naiUpscaleFailed, mayBeCharged: mayHaveBeenCharged(e));
       }
     }
   }
@@ -339,6 +375,7 @@ class QuickActionOverlay extends StatelessWidget {
   Future<void> _handleNovelAIBgRemoval(BuildContext context, Uint8List sourceBytes) async {
     final service = context.read<GenerationNotifier>().service;
     final l = context.l;
+    final keep = _keepIfSwitched(context, 'BG_gen');
 
     try {
       final decoded = await compute(_decodeImageDimensions, sourceBytes);
@@ -371,20 +408,47 @@ class QuickActionOverlay extends StatelessWidget {
         reqType: 'bg-removal',
       );
 
+      if (await keep(result, sourceBytes)) return;
       if (context.mounted) {
         Navigator.of(context).pop();
-        final gallery = context.read<GalleryNotifier>();
-        final timestamp = generateTimestamp();
-        await gallery.saveMLResult(result, 'BG_gen_$timestamp.png');
-        if (context.mounted) {
-          showAppSnackBar(context, l.mlBgRemovedAndSaved);
-        }
+        await _keepBgRemoval(context, result);
       }
     } catch (e) {
       if (context.mounted) {
         Navigator.of(context).pop();
-        showErrorSnackBar(context, 'NAI BG REMOVAL FAILED');
+        showErrorSnackBar(context, 'NAI BG REMOVAL FAILED', mayBeCharged: mayHaveBeenCharged(e));
       }
+    }
+  }
+
+  /// Saves a background removal right away; in a browser shows it with a SAVE
+  /// button, which downloads it.
+  Future<void> _keepBgRemoval(BuildContext context, Uint8List result) async {
+    final gallery = context.read<GalleryNotifier>();
+    final name = 'BG_gen_${generateTimestamp()}.png';
+    if (kIsWeb) {
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (ctx) => Dialog.fullscreen(
+          backgroundColor: ctx.tRead.background,
+          child: BGRemovalOverlay(
+            resultImage: result,
+            onSave: (image) async {
+              final saved = await saveOrShowError(
+                  ctx, () => gallery.saveMLResult(image, name));
+              if (saved && ctx.mounted) Navigator.pop(ctx);
+            },
+            onDiscard: () => Navigator.pop(ctx),
+          ),
+        ),
+      );
+      return;
+    }
+    final saved = await saveOrShowError(
+        context, () => gallery.saveMLResult(result, name));
+    if (saved && context.mounted) {
+      showAppSnackBar(context, context.l.mlBgRemovedAndSaved);
     }
   }
 
@@ -399,7 +463,7 @@ class QuickActionOverlay extends StatelessWidget {
           originalBytes: sourceBytes,
           upscaledBytes: result,
           outputName: outputName,
-          autoSave: autoSave,
+          autoSave: autoSavesResults(autoSave),
           onSave: () async {
             await gallery.saveMLResultWithMetadata(result, outputName,
                 sourceBytes: sourceBytes);
@@ -408,6 +472,25 @@ class QuickActionOverlay extends StatelessWidget {
       ),
     );
   }
+}
+
+/// For a job started here that ends after Guest Mode was switched: its result
+/// belongs to the other side, so it is saved to the gallery, not shown. The
+/// returned function says whether that was the case.
+Future<bool> Function(Uint8List result, Uint8List source) _keepIfSwitched(
+    BuildContext context, String prefix) {
+  final gallery = context.read<GalleryNotifier>();
+  final switches = GalleryNotifier.guestSwitches;
+  final root = rootContextOf(context);
+  return (result, source) async {
+    if (GalleryNotifier.guestSwitches == switches) return false;
+    await saveOrShowError(
+        root,
+        () => gallery.saveMLResultWithMetadata(
+            result, '${prefix}_${generateTimestamp()}.png',
+            sourceBytes: source));
+    return true;
+  };
 }
 
 (int, int)? _decodeImageDimensions(Uint8List bytes) {
@@ -421,13 +504,14 @@ void _showAlbumPicker(
   GenerationNotifier notifier,
   VisionTokens t,
 ) async {
+  final image = notifier.state.generatedImage;
   final basename = await notifier.ensureSavedAndGetBasename();
   if (basename == null || !context.mounted) return;
 
   // If this image is a cascade beat preview, remember its filename so
   // switching beats later can restore the right album membership.
   context.read<CascadeNotifier>().recordBasenameForImage(
-        notifier.state.generatedImage,
+        image,
         basename,
       );
 
@@ -465,7 +549,7 @@ class _AlbumPickerSheet extends StatelessWidget {
             padding: const EdgeInsets.all(12),
             child: Text('ADD TO ALBUM', style: TextStyle(fontSize: t.fontSize(10), letterSpacing: 2, fontWeight: FontWeight.w900, color: t.textSecondary)),
           ),
-          for (final album in gallery.albums)
+          for (final album in gallery.visibleAlbums)
             ListTile(
               leading: Icon(
                 Icons.photo_album,

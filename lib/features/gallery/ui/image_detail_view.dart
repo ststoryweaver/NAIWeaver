@@ -19,6 +19,7 @@ import '../../../core/utils/app_snackbar.dart';
 import '../../../core/utils/fixed_settings_metadata.dart';
 import '../../../core/utils/image_utils.dart';
 import '../../../core/utils/responsive.dart';
+import '../../../core/utils/save_result.dart';
 import '../../../core/utils/timestamp_utils.dart';
 import '../providers/gallery_notifier.dart';
 import '../services/gallery_export_target.dart';
@@ -422,7 +423,7 @@ class _ImageDetailViewState extends State<ImageDetailView>
           resultImage: result,
           onSave: (img) => Navigator.pop(ctx, img),
           onDiscard: () => Navigator.pop(ctx),
-          autoSave: context.read<GenerationNotifier>().state.autoSaveImages,
+          autoSave: autoSavesResults(context.read<GenerationNotifier>().state.autoSaveImages),
         ),
       ),
     );
@@ -431,8 +432,9 @@ class _ImageDetailViewState extends State<ImageDetailView>
       final baseName = p.basenameWithoutExtension(item.file.path);
       final timestamp = generateTimestamp();
       final outputName = 'BG_${baseName}_$timestamp.png';
-      await gallery.saveMLResultWithMetadata(saved, outputName, sourceBytes: bytes);
-      if (mounted) {
+      final stored = await saveOrShowError(context,
+          () => gallery.saveMLResultWithMetadata(saved, outputName, sourceBytes: bytes));
+      if (stored && mounted) {
         showAppSnackBar(context, context.l.mlBgRemovedSavedAs(outputName));
         _jumpToNewImage();
       }
@@ -467,7 +469,7 @@ class _ImageDetailViewState extends State<ImageDetailView>
             originalBytes: bytes,
             upscaledBytes: result,
             outputName: outputName,
-            autoSave: gen.state.autoSaveImages,
+            autoSave: autoSavesResults(gen.state.autoSaveImages),
             onSave: () async {
               await gallery.saveMLResultWithMetadata(result, outputName, sourceBytes: bytes);
             },
@@ -546,7 +548,7 @@ class _ImageDetailViewState extends State<ImageDetailView>
             originalBytes: bytes,
             upscaledBytes: result,
             outputName: outputName,
-            autoSave: gen.state.autoSaveImages,
+            autoSave: autoSavesResults(gen.state.autoSaveImages),
             onSave: () async {
               await gallery.saveMLResultWithMetadata(result, outputName, sourceBytes: bytes);
             },
@@ -622,7 +624,7 @@ class _ImageDetailViewState extends State<ImageDetailView>
             resultImage: result,
             onSave: (img) => Navigator.pop(ctx, img),
             onDiscard: () => Navigator.pop(ctx),
-            autoSave: gen.state.autoSaveImages,
+            autoSave: autoSavesResults(gen.state.autoSaveImages),
           ),
         ),
       );
@@ -631,8 +633,9 @@ class _ImageDetailViewState extends State<ImageDetailView>
         final baseName = p.basenameWithoutExtension(item.file.path);
         final timestamp = generateTimestamp();
         final outputName = 'BG_${baseName}_$timestamp.png';
-        await gallery.saveMLResultWithMetadata(saved, outputName, sourceBytes: bytes);
-        if (mounted) {
+        final stored = await saveOrShowError(context,
+            () => gallery.saveMLResultWithMetadata(saved, outputName, sourceBytes: bytes));
+        if (stored && mounted) {
           showAppSnackBar(context, context.l.mlBgRemovedSavedAs(outputName));
           _jumpToNewImage();
         }
@@ -1050,7 +1053,8 @@ class _ImageDetailViewState extends State<ImageDetailView>
                                       if (!context.mounted) return;
                                       final categories = await showImportMetadataDialog(context, result: result);
                                       if (categories == null || !context.mounted) return;
-                                      notifier.applyImportedMetadata(result, categories);
+                                      notifier.applyImportedMetadata(result, categories,
+                                          libraryBasename: item.basename);
                                       Navigator.pop(context);
                                       Navigator.pop(context);
                                     },

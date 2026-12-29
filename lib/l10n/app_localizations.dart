@@ -7458,6 +7458,12 @@ abstract class AppLocalizations {
   /// **'NovelAI\'s answer never arrived. It may have charged for this anyway: check your Anlas before trying again.'**
   String get naiMayBeCharged;
 
+  /// No description provided for @imageSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the image: {error}'**
+  String imageSaveFailed(String error);
+
   /// No description provided for @mainImportFailed.
   ///
   /// In en, this message translates to:

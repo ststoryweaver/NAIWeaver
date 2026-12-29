@@ -1410,6 +1410,8 @@
   "@packTagSourcesSection": { "placeholders": { "selected": { "type": "int" }, "total": { "type": "int" } } },
 
   "naiMayBeCharged": "NovelAI's answer never arrived. It may have charged for this anyway: check your Anlas before trying again.",
+  "imageSaveFailed": "Could not save the image: {error}",
+  "@imageSaveFailed": { "placeholders": { "error": { "type": "String" } } },
   "mainImportFailed": "Failed to import settings: {error}",
   "@mainImportFailed": { "placeholders": { "error": { "type": "String" } } }
 }

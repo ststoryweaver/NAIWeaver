@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../theme/theme_extensions.dart';
 import '../../utils/app_snackbar.dart';
 import '../../utils/responsive.dart';
+import '../../utils/save_result.dart';
 import '../../widgets/comparison_slider.dart';
 import '../../widgets/side_by_side_comparison.dart';
 import '../../../l10n/app_localizations.dart';
@@ -29,6 +30,7 @@ class UpscaleComparisonView extends StatefulWidget {
 
 class _UpscaleComparisonViewState extends State<UpscaleComparisonView> {
   bool _saved = false;
+  bool _autoSaveFailed = false;
   bool _sideBySide = false;
 
   @override
@@ -43,8 +45,12 @@ class _UpscaleComparisonViewState extends State<UpscaleComparisonView> {
 
   Future<void> _handleSave() async {
     if (_saved) return;
-    await widget.onSave();
+    final saved = await saveOrShowError(context, widget.onSave);
     if (!mounted) return;
+    if (!saved) {
+      setState(() => _autoSaveFailed = widget.autoSave);
+      return;
+    }
     setState(() => _saved = true);
     showAppSnackBar(context, 'SAVED: ${widget.outputName}');
   }
@@ -88,7 +94,8 @@ class _UpscaleComparisonViewState extends State<UpscaleComparisonView> {
                 : l.comparisonSideBySide,
             onPressed: () => setState(() => _sideBySide = !_sideBySide),
           ),
-          if (!widget.autoSave)
+          // Auto-save can fail: then this is the way to try again.
+          if (!widget.autoSave || _autoSaveFailed)
             TextButton(
               onPressed: _saved ? null : _handleSave,
               child: Text(
