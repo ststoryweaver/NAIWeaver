@@ -72,11 +72,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mainSettings => 'Settings';
 
   @override
-  String mainImportFailed(String error) {
-    return 'Failed to import settings: $error';
-  }
-
-  @override
   String get mainSavePreset => 'Save Preset';
 
   @override
@@ -3912,5 +3907,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String packTagSourcesSection(int selected, int total) {
     return 'TAG LISTS ($selected/$total)';
+  }
+
+  @override
+  String mainImportFailed(String error) {
+    return 'Failed to import settings: $error';
   }
 }

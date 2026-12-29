@@ -10,6 +10,52 @@ Future<String?> readFileString(String path) async {
   return content.isEmpty ? null : content;
 }
 
+/// The raw bytes of [path], or null when it is missing or empty.
+Future<Uint8List?> readFileBytes(String path) async {
+  final f = File(path);
+  if (!await f.exists()) return null;
+  final bytes = await f.readAsBytes();
+  return bytes.isEmpty ? null : bytes;
+}
+
+/// The running copy per path, so two loads of the same bad file at once do not
+/// both write one.
+final Map<String, Future<void>> _copyQueue = {};
+
+/// Keeps [bytes] in a `<path>.corrupt-<timestamp>` sibling, unless one already
+/// holds exactly these bytes.
+Future<void> keepCorruptCopy(String path, Uint8List bytes) {
+  final previous = _copyQueue[path] ?? Future<void>.value();
+  final result = previous.then((_) => _keepCorruptCopyNow(path, bytes));
+  final settled = result.then((_) {}, onError: (_) {});
+  _copyQueue[path] = settled;
+  settled.then((_) {
+    if (identical(_copyQueue[path], settled)) _copyQueue.remove(path);
+  });
+  return result;
+}
+
+Future<void> _keepCorruptCopyNow(String path, Uint8List bytes) async {
+  final pattern =
+      RegExp('^${RegExp.escape(p.basename(path))}' r'\.corrupt-\d+$');
+  await for (final entity in File(path).parent.list(followLinks: false)) {
+    if (entity is! File || !pattern.hasMatch(p.basename(entity.path))) continue;
+    try {
+      if (await entity.length() == bytes.length &&
+          listEquals(await entity.readAsBytes(), bytes)) {
+        return;
+      }
+    } catch (_) {
+      // An unreadable copy proves nothing; make another.
+    }
+  }
+  var stamp = DateTime.now().millisecondsSinceEpoch;
+  while (await File('$path.corrupt-$stamp').exists()) {
+    stamp++;
+  }
+  await writeFileBytes('$path.corrupt-$stamp', bytes);
+}
+
 Future<void> writeFileString(String path, String value) =>
     writeFileAtomic(path, (f) => f.writeAsString(value, flush: true));
 

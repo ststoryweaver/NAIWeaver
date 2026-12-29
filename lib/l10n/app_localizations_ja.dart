@@ -72,11 +72,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get mainSettings => '設定';
 
   @override
-  String mainImportFailed(String error) {
-    return '設定のインポートに失敗しました: $error';
-  }
-
-  @override
   String get mainSavePreset => 'プリセットを保存';
 
   @override
@@ -3842,5 +3837,10 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String packTagSourcesSection(int selected, int total) {
     return 'タグリスト ($selected/$total)';
+  }
+
+  @override
+  String mainImportFailed(String error) {
+    return '設定のインポートに失敗しました: $error';
   }
 }

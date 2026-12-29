@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import '../models/nai_model.dart';
-import 'kv_store.dart';
+import 'json_list_store.dart';
 
 class PromptStyle {
   final String name;
@@ -162,18 +162,15 @@ List<String> reconcileActiveStylesForModel({
 }
 
 class StyleStorage {
-  static const String _prefsKey = 'saved_prompt_styles';
+  static const _store = JsonListStore<PromptStyle>(
+    prefsKey: 'saved_prompt_styles',
+    decode: PromptStyle.fromJson,
+  );
 
   static Future<List<PromptStyle>> loadStyles(String filePath) async {
     try {
-      final stored = await KvStore.readString(
-        path: filePath,
-        prefsKey: _prefsKey,
-      );
-      if (stored != null) {
-        final List<dynamic> jsonList = jsonDecode(stored);
-        return jsonList.map((j) => PromptStyle.fromJson(j)).toList();
-      }
+      final stored = await _store.load(filePath);
+      if (stored != null) return stored;
 
       // First run (or web with nothing saved): seed from bundled asset.
       final content = await rootBundle.loadString('prompt_styles.json');
@@ -192,17 +189,16 @@ class StyleStorage {
     ];
   }
 
-  static Future<void> saveStyles(
+  /// False (never an exception) when the styles could not be stored.
+  static Future<bool> saveStyles(
       String filePath, List<PromptStyle> styles) async {
     try {
       final jsonString = jsonEncode(styles.map((s) => s.toJson()).toList());
-      await KvStore.writeString(
-        path: filePath,
-        prefsKey: _prefsKey,
-        value: jsonString,
-      );
+      await _store.save(filePath, jsonString);
+      return true;
     } catch (e) {
       debugPrint('Error saving styles: $e');
+      return false;
     }
   }
 
@@ -210,11 +206,7 @@ class StyleStorage {
   static Future<List<PromptStyle>> resetToDefaults(String filePath) async {
     try {
       final content = await rootBundle.loadString('prompt_styles.json');
-      await KvStore.writeString(
-        path: filePath,
-        prefsKey: _prefsKey,
-        value: content,
-      );
+      await _store.replace(filePath, content);
       final List<dynamic> jsonList = jsonDecode(content);
       return jsonList.map((j) => PromptStyle.fromJson(j)).toList();
     } catch (e) {

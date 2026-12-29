@@ -72,11 +72,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mainSettings => '设置';
 
   @override
-  String mainImportFailed(String error) {
-    return '导入设置失败：$error';
-  }
-
-  @override
   String get mainSavePreset => '保存预设';
 
   @override
@@ -3826,5 +3821,10 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String packTagSourcesSection(int selected, int total) {
     return '标签列表 ($selected/$total)';
+  }
+
+  @override
+  String mainImportFailed(String error) {
+    return '导入设置失败：$error';
   }
 }

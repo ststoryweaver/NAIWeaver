@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -23,6 +24,57 @@ class KvStore {
       return (v == null || v.isEmpty) ? null : v;
     }
     return backend.readFileString(path);
+  }
+
+  /// The stored value as raw UTF-8 bytes, so text that does not decode can
+  /// still be copied. Null when missing or empty, like [readString].
+  static Future<Uint8List?> readBytes({
+    required String path,
+    required String prefsKey,
+  }) async {
+    if (kIsWeb) {
+      final v = await readString(path: path, prefsKey: prefsKey);
+      return v == null ? null : utf8.encode(v);
+    }
+    return backend.readFileBytes(path);
+  }
+
+  /// Keeps [bytes] (data that could not be parsed) next to the original: a
+  /// `<path>.corrupt-<timestamp>` file, or on web a key named the same way.
+  /// Does nothing when an identical copy exists; throws when it cannot.
+  static Future<void> keepCorruptCopy({
+    required String path,
+    required String prefsKey,
+    required Uint8List bytes,
+  }) async {
+    if (kIsWeb) {
+      await keepCorruptPref(await SharedPreferences.getInstance(), prefsKey,
+          utf8.decode(bytes, allowMalformed: true));
+      return;
+    }
+    await backend.keepCorruptCopy(path, bytes);
+  }
+
+  /// The web half of [keepCorruptCopy].
+  @visibleForTesting
+  static Future<void> keepCorruptPref(
+      SharedPreferences prefs, String prefsKey, String value) async {
+    final prefix = '$prefsKey.corrupt-';
+    final copies = prefs.getKeys().where((k) => k.startsWith(prefix));
+    if (copies.any((k) => prefs.get(k) == value)) return;
+    var stamp = DateTime.now().millisecondsSinceEpoch;
+    while (prefs.containsKey('$prefix$stamp')) {
+      stamp++;
+    }
+    // The preferences cache is updated even when the browser refuses the
+    // write (storage full), so take a failed copy back out of it.
+    var stored = false;
+    try {
+      stored = await prefs.setString('$prefix$stamp', value);
+    } finally {
+      if (!stored) await prefs.remove('$prefix$stamp');
+    }
+    if (!stored) throw StateError('Could not store $prefix$stamp');
   }
 
   static Future<void> writeString({

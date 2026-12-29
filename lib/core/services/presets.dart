@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../../features/director_ref/models/director_reference.dart';
 import '../../features/vibe_transfer/models/vibe_transfer.dart';
 import '../../features/generation/models/nai_character.dart';
-import 'kv_store.dart';
+import 'json_list_store.dart';
 
 class GenerationPreset {
   final String name;
@@ -78,7 +78,11 @@ class GenerationPreset {
         'vibeTransfers': vibeTransfers.map((v) => v.toJson()).toList(),
       };
 
-  factory GenerationPreset.fromJson(Map<String, dynamic> json) => GenerationPreset(
+  /// [refImage] supplies a director reference's image when its JSON points at
+  /// a file instead of holding the image inline (packs); null = inline.
+  factory GenerationPreset.fromJson(Map<String, dynamic> json,
+          {Uint8List? Function(Map<String, dynamic> ref)? refImage}) =>
+      GenerationPreset(
         name: json['name'],
         prompt: json['prompt'],
         negativePrompt: json['negativePrompt'],
@@ -103,7 +107,9 @@ class GenerationPreset {
                 .toList() ??
             const [],
         directorReferences: (json['directorReferences'] as List<dynamic>?)
-                ?.map((r) => DirectorReference.fromJson(r as Map<String, dynamic>))
+                ?.map((r) => DirectorReference.fromJson(
+                    r as Map<String, dynamic>,
+                    imageBytes: refImage?.call(r)))
                 .toList() ??
             const [],
         vibeTransfers: (json['vibeTransfers'] as List<dynamic>?)
@@ -114,34 +120,30 @@ class GenerationPreset {
 }
 
 class PresetStorage {
-  static const String _prefsKey = 'saved_generation_presets';
+  static const _store = JsonListStore<GenerationPreset>(
+    prefsKey: 'saved_generation_presets',
+    decode: GenerationPreset.fromJson,
+  );
 
   static Future<List<GenerationPreset>> loadPresets(String filePath) async {
     try {
-      final content = await KvStore.readString(
-        path: filePath,
-        prefsKey: _prefsKey,
-      );
-      if (content == null) return [];
-      final List<dynamic> jsonList = json.decode(content);
-      return jsonList.map((j) => GenerationPreset.fromJson(j)).toList();
+      return await _store.load(filePath) ?? [];
     } catch (e) {
       debugPrint("Error loading presets: $e");
       return [];
     }
   }
 
-  static Future<void> savePresets(
+  /// False (never an exception) when the presets could not be stored.
+  static Future<bool> savePresets(
       String filePath, List<GenerationPreset> presets) async {
     try {
       final jsonList = presets.map((p) => p.toJson()).toList();
-      await KvStore.writeString(
-        path: filePath,
-        prefsKey: _prefsKey,
-        value: json.encode(jsonList),
-      );
+      await _store.save(filePath, json.encode(jsonList));
+      return true;
     } catch (e) {
       debugPrint("Error saving presets: $e");
+      return false;
     }
   }
 }

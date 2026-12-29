@@ -23,8 +23,6 @@
   "mainHelp": "Help",
   "mainAuthError": "Authentication error: please check API settings",
   "mainSettings": "Settings",
-  "mainImportFailed": "Failed to import settings: {error}",
-  "@mainImportFailed": { "placeholders": { "error": { "type": "String" } } },
   "mainSavePreset": "Save Preset",
   "mainPresetName": "Preset Name",
   "mainAdvancedSettings": "Advanced Settings",
@@ -1362,5 +1360,8 @@
   "tagImportEmpty": "No tags found in this file.",
 
   "packTagSourcesSection": "TAG LISTS ({selected}/{total})",
-  "@packTagSourcesSection": { "placeholders": { "selected": { "type": "int" }, "total": { "type": "int" } } }
+  "@packTagSourcesSection": { "placeholders": { "selected": { "type": "int" }, "total": { "type": "int" } } },
+
+  "mainImportFailed": "Failed to import settings: {error}",
+  "@mainImportFailed": { "placeholders": { "error": { "type": "String" } } }
 }

@@ -226,12 +226,6 @@ abstract class AppLocalizations {
   /// **'Settings'**
   String get mainSettings;
 
-  /// No description provided for @mainImportFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Failed to import settings: {error}'**
-  String mainImportFailed(String error);
-
   /// No description provided for @mainSavePreset.
   ///
   /// In en, this message translates to:
@@ -7248,6 +7242,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'TAG LISTS ({selected}/{total})'**
   String packTagSourcesSection(int selected, int total);
+
+  /// No description provided for @mainImportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to import settings: {error}'**
+  String mainImportFailed(String error);
 }
 
 class _AppLocalizationsDelegate

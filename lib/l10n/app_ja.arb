@@ -23,7 +23,6 @@
   "mainHelp": "ヘルプ",
   "mainAuthError": "認証エラー：API設定を確認してください",
   "mainSettings": "設定",
-  "mainImportFailed": "設定のインポートに失敗しました: {error}",
   "mainSavePreset": "プリセットを保存",
   "mainPresetName": "プリセット名",
   "mainAdvancedSettings": "詳細設定",
@@ -1272,5 +1271,7 @@
   "tagImportFailed": "タグリストを読み込めませんでした: {error}",
   "tagImportEmpty": "このファイルにタグが見つかりません。",
 
-  "packTagSourcesSection": "タグリスト ({selected}/{total})"
+  "packTagSourcesSection": "タグリスト ({selected}/{total})",
+
+  "mainImportFailed": "設定のインポートに失敗しました: {error}"
 }

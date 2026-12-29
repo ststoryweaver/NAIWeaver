@@ -23,8 +23,6 @@
   "mainHelp": "帮助",
   "mainAuthError": "认证错误：请检查 API 设置",
   "mainSettings": "设置",
-  "mainImportFailed": "导入设置失败：{error}",
-  "@mainImportFailed": { "placeholders": { "error": { "type": "String" } } },
   "mainSavePreset": "保存预设",
   "mainPresetName": "预设名称",
   "mainAdvancedSettings": "高级设置",
@@ -1354,5 +1352,8 @@
   "tagImportEmpty": "此文件中未找到标签。",
 
   "packTagSourcesSection": "标签列表 ({selected}/{total})",
-  "@packTagSourcesSection": { "placeholders": { "selected": { "type": "int" }, "total": { "type": "int" } } }
+  "@packTagSourcesSection": { "placeholders": { "selected": { "type": "int" }, "total": { "type": "int" } } },
+
+  "mainImportFailed": "导入设置失败：{error}",
+  "@mainImportFailed": { "placeholders": { "error": { "type": "String" } } }
 }
