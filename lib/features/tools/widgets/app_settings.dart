@@ -1532,9 +1532,9 @@ class _AppSettingsState extends State<AppSettings> {
                 final gen = context.read<GenerationNotifier>();
                 await prefs.setRememberSession(val);
                 if (!val) {
-                  gen.deleteSessionSnapshot();
+                  await gen.deleteSessionSnapshot();
                 }
-                setLocalState(() {});
+                if (context.mounted) setLocalState(() {});
               },
               activeThumbColor: t.accent,
               activeTrackColor: t.borderStrong,

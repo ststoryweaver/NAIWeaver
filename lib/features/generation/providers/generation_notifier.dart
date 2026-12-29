@@ -2071,7 +2071,8 @@ class GenerationNotifier extends ChangeNotifier {
     if (!_sessionReady || !_prefs.rememberSession) return;
     _sessionSaveDebounce?.cancel();
     _sessionSaveDebounce = Timer(const Duration(seconds: 5), () {
-      _saveSessionSnapshot();
+      // May have been turned off since the save was scheduled.
+      if (_prefs.rememberSession) _saveSessionSnapshot();
     });
   }
 
@@ -2108,7 +2109,11 @@ class GenerationNotifier extends ChangeNotifier {
   }
 
   Future<void> _restoreSessionSnapshot() async {
-    if (!_prefs.rememberSession) return;
+    if (!_prefs.rememberSession) {
+      // A leftover file must not be restored if the option is turned on again.
+      await _sessionService.delete();
+      return;
+    }
     final snapshot = await _sessionService.restore();
     if (snapshot == null) return;
 
@@ -2160,8 +2165,11 @@ class GenerationNotifier extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Deletes the saved session, including one still being written.
   Future<void> deleteSessionSnapshot() async {
     await _sessionService.delete();
+    // Does nothing unless the option was turned back on in the meantime.
+    _scheduleSessionSave();
   }
 
   @override

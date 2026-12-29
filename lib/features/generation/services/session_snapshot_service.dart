@@ -165,16 +165,27 @@ class SessionSnapshotService {
 
   SessionSnapshotService({required this.sessionFilePath});
 
+  /// The last queued save or delete. They run one at a time in call order, so
+  /// a delete always lands after a save already in flight.
+  Future<void> _pending = Future.value();
+
   Future<void> save(SessionSnapshot snapshot) async {
     try {
-      await KvStore.writeString(
-        path: sessionFilePath,
-        prefsKey: _prefsKey,
-        value: jsonEncode(snapshot.toJson()),
-      );
+      final value = jsonEncode(snapshot.toJson());
+      await _enqueue(() => KvStore.writeString(
+            path: sessionFilePath,
+            prefsKey: _prefsKey,
+            value: value,
+          ));
     } catch (e) {
       debugPrint('Session save error: $e');
     }
+  }
+
+  Future<void> _enqueue(Future<void> Function() action) {
+    final result = _pending.then((_) => action());
+    _pending = result.then((_) {}, onError: (_) {});
+    return result;
   }
 
   Future<SessionSnapshot?> restore() async {
@@ -195,7 +206,8 @@ class SessionSnapshotService {
 
   Future<void> delete() async {
     try {
-      await KvStore.remove(path: sessionFilePath, prefsKey: _prefsKey);
+      await _enqueue(
+          () => KvStore.remove(path: sessionFilePath, prefsKey: _prefsKey));
     } catch (e) {
       debugPrint('Session delete error: $e');
     }
