@@ -2557,6 +2557,11 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String settingsSdMoveRenamed(int count) {
+    return '同名の別ファイルがすでにあったため、うち$count個の名前を変更しました。名前が変わった画像のお気に入りとアルバムは引き継がれません。';
+  }
+
+  @override
   String settingsSdMoveFailed(int count) {
     return '$count個のファイルを移動できませんでした — 「SDカードを使用」で再試行できます';
   }

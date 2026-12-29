@@ -824,6 +824,8 @@
   "settingsSdMoving": "SDカードへ移動中… アプリを閉じないでください。",
   "settingsSdMoveDone": "{count}個のファイルをSDカードへ移動しました",
   "@settingsSdMoveDone": { "placeholders": { "count": { "type": "int" } } },
+  "settingsSdMoveRenamed": "同名の別ファイルがすでにあったため、うち{count}個の名前を変更しました。名前が変わった画像のお気に入りとアルバムは引き継がれません。",
+  "@settingsSdMoveRenamed": { "placeholders": { "count": { "type": "int" } } },
   "settingsSdMoveFailed": "{count}個のファイルを移動できませんでした — 「SDカードを使用」で再試行できます",
   "@settingsSdMoveFailed": { "placeholders": { "count": { "type": "int" } } },
   "settingsSdMovePaused": "移動を中断しました — 残り{count}個。「SDカードを使用」で再開できます。",

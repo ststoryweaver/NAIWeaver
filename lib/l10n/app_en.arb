@@ -899,6 +899,8 @@
   "settingsSdMoving": "Moving files to the SD card… keep the app open.",
   "settingsSdMoveDone": "{count} files moved to the SD card",
   "@settingsSdMoveDone": { "placeholders": { "count": { "type": "int" } } },
+  "settingsSdMoveRenamed": "{count} of them were renamed because different files with the same names were already there. Favorites and albums do not follow renamed images.",
+  "@settingsSdMoveRenamed": { "placeholders": { "count": { "type": "int" } } },
   "settingsSdMoveFailed": "{count} files could not be moved — tap USE SD CARD to retry",
   "@settingsSdMoveFailed": { "placeholders": { "count": { "type": "int" } } },
   "settingsSdMovePaused": "Move paused — {count} files remain. Tap USE SD CARD to resume.",

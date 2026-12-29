@@ -2606,6 +2606,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String settingsSdMoveRenamed(int count) {
+    return '$count of them were renamed because different files with the same names were already there. Favorites and albums do not follow renamed images.';
+  }
+
+  @override
   String settingsSdMoveFailed(int count) {
     return '$count files could not be moved — tap USE SD CARD to retry';
   }

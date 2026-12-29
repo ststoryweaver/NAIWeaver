@@ -2547,6 +2547,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String settingsSdMoveRenamed(int count) {
+    return '由于已存在同名的不同文件,其中$count个文件已重命名。重命名的图片不会保留收藏和相册关联。';
+  }
+
+  @override
   String settingsSdMoveFailed(int count) {
     return '$count个文件无法移动 — 点按\"使用SD卡\"重试';
   }

@@ -4828,6 +4828,12 @@ abstract class AppLocalizations {
   /// **'{count} files moved to the SD card'**
   String settingsSdMoveDone(int count);
 
+  /// No description provided for @settingsSdMoveRenamed.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} of them were renamed because different files with the same names were already there. Favorites and albums do not follow renamed images.'**
+  String settingsSdMoveRenamed(int count);
+
   /// No description provided for @settingsSdMoveFailed.
   ///
   /// In en, this message translates to:

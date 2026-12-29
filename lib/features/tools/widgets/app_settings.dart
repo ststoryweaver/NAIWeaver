@@ -807,6 +807,7 @@ class _AppSettingsState extends State<AppSettings> {
     required StateSetter setLocalState,
   }) async {
     final prefs = context.read<PreferencesService>();
+    final gallery = context.read<GalleryNotifier>();
     final l = context.l;
     final t = context.tRead;
 
@@ -862,13 +863,13 @@ class _AppSettingsState extends State<AppSettings> {
     OutputMigrationResult result;
     try {
       result = await OutputMigrationService.run(
-        sourceDir: sourceDir,
-        destDir: destDir,
-        plan: plan,
-        onProgress: (done, total) => progress.value = (done, total),
-        shouldCancel: () => cancelRequested,
-        onSourceFileRemoved: (path) => FileImage(File(path)).evict(),
-      );
+            sourceDir: sourceDir,
+            destDir: destDir,
+            plan: plan,
+            onProgress: (done, total) => progress.value = (done, total),
+            shouldCancel: () => cancelRequested,
+            onSourceFileRemoved: (path) => FileImage(File(path)).evict(),
+          );
     } catch (e) {
       // A thrown run (not a per-file failure) must still close the progress
       // dialog and leave the pending-move pref for a retry.
@@ -880,17 +881,24 @@ class _AppSettingsState extends State<AppSettings> {
     await dialogFuture;
     if (!mounted) return;
 
+    final renamed = result.renamed > 0
+        ? '\n${l.settingsSdMoveRenamed(result.renamed)}'
+        : '';
     if (result.failed > 0) {
-      showErrorSnackBar(context, l.settingsSdMoveFailed(result.failed));
+      showErrorSnackBar(
+          context, '${l.settingsSdMoveFailed(result.failed)}$renamed');
     } else if (result.cancelled) {
-      showAppSnackBar(
-          context, l.settingsSdMovePaused(plan.totalFiles - result.moved));
+      showAppSnackBar(context,
+          '${l.settingsSdMovePaused(plan.totalFiles - result.moved)}$renamed');
     } else {
       await prefs.setSdMigrationSource('');
-      if (mounted) showAppSnackBar(context, l.settingsSdMoveDone(result.moved));
+      if (mounted) {
+        showAppSnackBar(
+            context, '${l.settingsSdMoveDone(result.moved)}$renamed');
+      }
     }
     if (!mounted) return;
-    context.read<GalleryNotifier>().refresh();
+    gallery.refresh();
     setLocalState(() {});
   }
 

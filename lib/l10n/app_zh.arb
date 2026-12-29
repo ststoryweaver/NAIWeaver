@@ -891,6 +891,8 @@
   "settingsSdMoving": "正在移动到SD卡… 请保持应用打开。",
   "settingsSdMoveDone": "已将{count}个文件移动到SD卡",
   "@settingsSdMoveDone": { "placeholders": { "count": { "type": "int" } } },
+  "settingsSdMoveRenamed": "由于已存在同名的不同文件,其中{count}个文件已重命名。重命名的图片不会保留收藏和相册关联。",
+  "@settingsSdMoveRenamed": { "placeholders": { "count": { "type": "int" } } },
   "settingsSdMoveFailed": "{count}个文件无法移动 — 点按\"使用SD卡\"重试",
   "@settingsSdMoveFailed": { "placeholders": { "count": { "type": "int" } } },
   "settingsSdMovePaused": "移动已暂停 — 剩余{count}个文件。点按\"使用SD卡\"继续。",

@@ -110,7 +110,7 @@ void main() {
 
   test('a partial destination file is recopied, not trusted', () async {
     await writeSource('img.png', 'full-content');
-    await writeDest('img.png', 'part');
+    await writeDest('img.png', 'full-c');
 
     final result = await OutputMigrationService.run(
       sourceDir: source,

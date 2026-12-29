@@ -3,12 +3,10 @@
 ///
 /// The planner never touches the filesystem: callers scan the source and
 /// destination trees into [MigrationFile] lists, and the plan describes, per
-/// file, whether it still needs copying or whether a verified copy already
-/// exists at the destination (the resume case). Execution lives in
-/// `OutputMigrationService`; the per-file contract there is
-/// copy → size-verify → delete original, so an interrupted run leaves at
-/// worst one partial destination file, which the next plan detects by size
-/// mismatch and recopies.
+/// file, whether it probably still needs copying or was already copied (the
+/// resume case). Names and sizes cannot prove that, so the plan only serves
+/// as file list, progress total and space estimate: `OutputMigrationService`
+/// compares contents and decides again right before each file.
 library;
 
 /// A file inside an output library, relative to the library root.
@@ -20,12 +18,11 @@ class MigrationFile {
 }
 
 enum MigrationActionType {
-  /// Copy source → destination (fresh file, or the destination copy has a
-  /// different size — i.e. a partial copy from an interrupted run).
+  /// Copy source → destination (nothing there, or a file of another size).
   copy,
 
-  /// Destination already holds a size-verified copy — only the source file
-  /// still needs deleting to complete the move.
+  /// Destination has a file of the same size, most likely the finished copy.
+  /// The source is only deleted once the contents have been compared.
   deleteSourceOnly,
 }
 
@@ -60,8 +57,8 @@ class MigrationPlan {
 
 /// Builds the action list for moving [source] into a directory that already
 /// contains [destination]. A destination file with the same relative path and
-/// size counts as verified (resume: copied by a previous run); a size
-/// mismatch means a partial copy and forces a recopy.
+/// size counts as copied by a previous run for the space estimate; with
+/// another size, or if the contents turn out to differ, it needs a copy.
 MigrationPlan planMigration({
   required List<MigrationFile> source,
   required List<MigrationFile> destination,
