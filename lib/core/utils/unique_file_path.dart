@@ -36,20 +36,25 @@ bool isCountableImageName(String fileName) {
   return ext == '.png' || ext == '.webp' || ext == '.jpg' || ext == '.jpeg';
 }
 
+/// With [reuse], a taken name whose file it accepts is returned as is (exports
+/// use this to keep a file that already holds the same image).
 Future<String> uniqueFilePath(
   String directoryPath,
   String baseName,
-  String extension,
-) async {
+  String extension, {
+  Future<bool> Function(File existing)? reuse,
+}) async {
   final ext = extension.startsWith('.') ? extension.substring(1) : extension;
   final candidate = p.join(directoryPath, '$baseName.$ext');
-  if (!await File(candidate).exists()) {
+  if (!await File(candidate).exists() ||
+      (await reuse?.call(File(candidate)) ?? false)) {
     return candidate;
   }
   var i = 2;
   while (true) {
     final next = p.join(directoryPath, '${baseName}_($i).$ext');
-    if (!await File(next).exists()) {
+    if (!await File(next).exists() ||
+        (await reuse?.call(File(next)) ?? false)) {
       return next;
     }
     i++;

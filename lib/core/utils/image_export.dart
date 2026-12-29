@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../l10n/l10n_extensions.dart';
+import '../services/image_exporter.dart';
 import '../services/preferences_service.dart';
 import '../services/saf_export_service.dart';
 import '../theme/theme_extensions.dart';
@@ -24,6 +25,20 @@ String exportFileBaseName(String name, {String fallback = 'reference'}) {
       .trim()
       .replaceAll(RegExp(r'[. ]+$'), '');
   return cleaned.isEmpty ? fallback : cleaned;
+}
+
+/// Writes [bytes] exactly as stored into [folder] (plain or SAF) under a free
+/// name, never replacing another file. Returns the name used.
+Future<String> saveOriginalToFolder(
+    String folder, Uint8List bytes, String baseName) async {
+  final format = ImageFormat.detect(bytes);
+  final base = exportFileBaseName(baseName);
+  if (SafExportService.isSafUri(folder)) {
+    return SafExportService.instance
+        .writeFile(folder, format.fileName(base), format.mimeType, bytes);
+  }
+  return p.basename(
+      await writeExportFile(folder, base, format.extension, bytes));
 }
 
 /// Saves [bytes] exactly as stored (no re-encode, no metadata strip) under
@@ -52,15 +67,9 @@ Future<void> exportOriginalImage(
           (!SafExportService.isSafUri(folder) ||
               await SafExportService.instance.hasWriteAccess(folder));
       if (usable) {
-        if (SafExportService.isSafUri(folder)) {
-          await SafExportService.instance
-              .writeFile(folder, fileName, format.mimeType, bytes);
-        } else {
-          await Directory(folder).create(recursive: true);
-          await File(p.join(folder, fileName)).writeAsBytes(bytes);
-        }
+        final saved = await saveOriginalToFolder(folder, bytes, baseName);
         if (context.mounted) {
-          showAppSnackBar(context, l.gallerySavedTo(fileName), color: t.accent);
+          showAppSnackBar(context, l.gallerySavedTo(saved), color: t.accent);
         }
         return;
       }

@@ -17,6 +17,7 @@ import '../../../core/utils/filename_pattern.dart';
 import '../../../core/utils/nai_filename.dart';
 import '../../../core/utils/unique_file_path.dart';
 import '../../../core/utils/web_download.dart';
+import '../../../core/services/image_exporter.dart';
 import '../../../core/services/saf_export_service.dart';
 import '../../../core/services/save_target_resolver.dart';
 import '../../../core/models/nai_model.dart';
@@ -946,7 +947,10 @@ class GenerationNotifier extends ChangeNotifier {
 
   /// Exports the current generated image to the custom folder, device gallery, or file dialog.
   Future<void> exportToDevice(BuildContext context) async {
-    if (_state.generatedImage == null) return;
+    final image = _state.generatedImage;
+    if (image == null) return;
+    final savedBasename = _lastSavedBasename;
+    final strip = _prefs.stripMetadataOnExport;
     try {
       final fallbackName = _lastMetadata != null
           ? _buildFileName(_lastMetadata!)
@@ -975,11 +979,12 @@ class GenerationNotifier extends ChangeNotifier {
           }
           return;
         }
+        final bytes = await prepareExportBytes(image, strip: strip);
         // Both plain folders and SAF trees honor the path pattern's
         // auto-subfolders and per-folder <digits> counting (issue #27).
         final target = await _patternedTarget(
             customFolder, _lastMetadata ?? const {}, fallbackName);
-        await _exportToFolder(_state.generatedImage!, target.dir, target.base);
+        await writePngExport(target.dir, target.base, bytes);
         if (context.mounted) {
           final label = SafExportService.isSafUri(customFolder)
               ? 'SD CARD'
@@ -990,7 +995,8 @@ class GenerationNotifier extends ChangeNotifier {
       }
 
       if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
-        await _exportBytesToMobileGallery(_state.generatedImage!, exportName);
+        await _exportBytesToMobileGallery(
+            await prepareExportBytes(image, strip: strip), exportName);
         if (context.mounted) {
           showAppSnackBar(context, context.l.gallerySavedToDevice, color: const Color(0xFF4CAF50));
         }
@@ -1002,9 +1008,13 @@ class GenerationNotifier extends ChangeNotifier {
           type: FileType.image,
         );
         if (result == null) return;
-        await File(result).writeAsBytes(_state.generatedImage!);
+        final written = await writePickedExport(
+          result,
+          await prepareExportBytes(image, strip: strip),
+          isOriginal: await _isLibraryFile(result, savedBasename),
+        );
         if (context.mounted) {
-          showAppSnackBar(context, 'SAVED TO ${p.basename(result).toUpperCase()}', color: const Color(0xFF4CAF50));
+          showAppSnackBar(context, 'SAVED TO ${p.basename(written).toUpperCase()}', color: const Color(0xFF4CAF50));
         }
       }
     } catch (e) {
@@ -1015,34 +1025,34 @@ class GenerationNotifier extends ChangeNotifier {
   }
 
   Future<void> _exportBytesToMobileGallery(Uint8List bytes, String exportName) async {
-    final hasAccess = await Gal.hasAccess();
-    if (!hasAccess) {
-      final granted = await Gal.requestAccess();
-      if (!granted) return;
-    }
+    await requireGalleryAccess();
     final album = _prefs.exportAlbumName;
     await Gal.putImageBytes(bytes, name: exportName, album: album);
   }
 
-  Future<void> _exportToFolder(Uint8List bytes, String folderPath, String fileName) async {
-    // A SAF tree URI (content://…) targets a folder we can only reach through
-    // the Storage Access Framework — e.g. a removable SD card (issue #13).
-    if (SafExportService.isSafUri(folderPath)) {
-      await SafExportService.instance.writePng(folderPath, fileName, bytes);
-      return;
+  /// Whether [path] is the library's own copy, saved as [savedBasename]. Only
+  /// the basename is tracked, so any library subfolder counts.
+  Future<bool> _isLibraryFile(String path, String? savedBasename) async {
+    if (savedBasename == null) return false;
+    try {
+      final file = await File(path).resolveSymbolicLinks();
+      final library = await Directory(_outputDir).resolveSymbolicLinks();
+      return p.isWithin(library, file) && p.basename(file) == savedBasename;
+    } on FileSystemException {
+      return false; // nothing there yet
     }
-    final dir = Directory(folderPath);
-    if (!await dir.exists()) await dir.create(recursive: true);
-    final file = File(p.join(folderPath, '$fileName.png'));
-    await file.writeAsBytes(bytes);
   }
 
+  /// Copies a just-saved render to the export folder or, on a phone, the device
+  /// gallery. Does nothing on desktop without an export folder, or when that
+  /// folder is the library: the image is already saved there.
   Future<void> _autoExportIfEnabled(
-    Uint8List bytes, {
+    Uint8List image, {
     Map<String, dynamic>? metadata,
   }) async {
     if (!_prefs.autoExportToDevice) return;
     final exportMetadata = metadata ?? _lastMetadata;
+    final strip = _prefs.stripMetadataOnExport;
     try {
       final fallbackName = exportMetadata != null
           ? _buildFileName(exportMetadata)
@@ -1057,20 +1067,24 @@ class GenerationNotifier extends ChangeNotifier {
       if (customFolder.isNotEmpty &&
           !kIsWeb &&
           !SafExportService.isStalePlainPath(customFolder)) {
+        if (await isSamePath(customFolder, _outputDir)) return;
         final target = await _patternedTarget(
             customFolder, exportMetadata ?? const {}, fallbackName);
-        await _exportToFolder(bytes, target.dir, target.base);
+        // A subfolder pattern can lead back into the library.
+        if (await isSamePath(target.dir, _outputDir)) return;
+        await writePngExport(target.dir, target.base,
+            await prepareExportBytes(image, strip: strip));
         return;
       }
 
       if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
         await _exportBytesToMobileGallery(
-            bytes, _patternedName(exportMetadata, fallbackName));
-      } else if (!kIsWeb) {
-        final target = await _patternedTarget(
-            _outputDir, exportMetadata ?? const {}, fallbackName);
-        await _exportToFolder(bytes, target.dir, target.base);
+            await prepareExportBytes(image, strip: strip),
+            _patternedName(exportMetadata, fallbackName));
       }
+    } on MetadataStripException catch (e) {
+      _state = _state.copyWith(errorMessage: 'AUTO-EXPORT FAILED: $e');
+      notifyListeners();
     } catch (e) {
       debugPrint('Auto-export failed: $e');
     }

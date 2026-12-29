@@ -175,7 +175,7 @@ Map<String, String>? extractMetadata(Uint8List bytes) {
     final result = <String, String>{};
 
     // NovelAI stores the Comment JSON in EXIF UserComment (tag 0x9286)
-    final userComment = image.exif.exifIfd[0x9286]?.toString();
+    final userComment = _exifCommentText(image.exif.exifIfd[0x9286]);
     if (userComment != null && userComment.isNotEmpty) {
       result['Comment'] = userComment;
     }
@@ -196,6 +196,33 @@ Map<String, String>? extractMetadata(Uint8List bytes) {
   } catch (_) {
     return null;
   }
+}
+
+/// The text of an EXIF UserComment. The standard stores it as raw bytes after
+/// an 8-byte character-set name, which package:image does not turn into text
+/// (`toString` gives `<data>` or a list of numbers); some writers leave the name out or use a plain string.
+String? _exifCommentText(img.IfdValue? value) {
+  if (value is! img.IfdValueUndefined && value is! img.IfdByteValue) {
+    return value?.toString();
+  }
+  var bytes = value!.toData();
+  if (bytes.length >= 8) {
+    final name = latin1.decode(bytes.sublist(0, 8));
+    if (name == 'UNICODE\x00') {
+      final units = [
+        for (var i = 8; i + 1 < bytes.length; i += 2) (bytes[i], bytes[i + 1]),
+      ];
+      // UTF-16 in either byte order: JSON starts with an ASCII character.
+      final bigEndian = units.isNotEmpty && units.first.$1 == 0;
+      return String.fromCharCodes([
+        for (final (a, b) in units) bigEndian ? a << 8 | b : b << 8 | a,
+      ]);
+    }
+    if (name == 'ASCII\x00\x00\x00' || name == '\x00' * 8) {
+      bytes = bytes.sublist(8);
+    }
+  }
+  return utf8.decode(bytes, allowMalformed: true);
 }
 
 /// Merges the app's `NAIWeaver` record into the `Comment` view.
@@ -330,6 +357,67 @@ Uint8List stripMetadata(Uint8List bytes) {
   // written are the image's — clearing those is what actually strips.
   image.textData = null;
   return Uint8List.fromList(img.PngEncoder().encode(image));
+}
+
+/// Thrown by [stripMetadataStrict] when an image can't be decoded.
+class MetadataStripException implements Exception {
+  const MetadataStripException();
+  @override
+  String toString() => 'metadata could not be removed';
+}
+
+/// [stripMetadata] for exports: also handles WebP/JPEG (the result is always a
+/// PNG), clears the copy NovelAI hides in the alpha channel, and throws
+/// [MetadataStripException] instead of handing back bytes that may still carry
+/// the prompt. Runs in a separate isolate via compute.
+Uint8List stripMetadataStrict(Uint8List bytes) {
+  try {
+    var image = img.decodeImage(bytes);
+    if (image != null) {
+      // The rotation lives in the EXIF that is dropped here.
+      if (!isPng(bytes) && !image.hasAnimation) {
+        image = img.bakeOrientation(image);
+      }
+      // Animation frames each carry their own copy of the text.
+      for (final frame in image.frames) {
+        frame.textData = null;
+        _clearHiddenAlphaBits(frame);
+      }
+      return Uint8List.fromList(img.PngEncoder().encode(image));
+    }
+  } catch (_) {}
+  throw const MetadataStripException();
+}
+
+/// NovelAI also writes the prompt into the lowest bit of the alpha values,
+/// where it survives re-encoding. Makes that bit follow from the rest of the
+/// value, so it says nothing: opaque stays opaque, transparent transparent.
+void _clearHiddenAlphaBits(img.Image image) {
+  int clean(int a) => a >= 128 ? a | 1 : a & ~1;
+
+  final palette = image.palette;
+  if (palette != null) {
+    if (palette.numChannels != 4 || palette.format != img.Format.uint8) return;
+    for (var i = 0; i < palette.numColors; i++) {
+      palette.set(i, 3, clean(palette.getAlpha(i).toInt()));
+    }
+    return;
+  }
+
+  final channels = image.numChannels;
+  if (channels != 2 && channels != 4) return; // no alpha
+  final alpha = channels - 1;
+  if (image.format == img.Format.uint8) {
+    for (final pixel in image) {
+      pixel[alpha] = clean(pixel[alpha].toInt());
+    }
+  } else if (image.format == img.Format.uint16) {
+    // Both bytes: read as 8-bit, only the high one is seen.
+    for (final pixel in image) {
+      final a = pixel[alpha].toInt();
+      pixel[alpha] = clean(a >> 8) << 8 | (a >= 0x8000 ? a & 0xff | 1 : a & 0xfe);
+    }
+  }
 }
 
 /// decodePng that never throws: package:image throws (e.g. RangeError) on

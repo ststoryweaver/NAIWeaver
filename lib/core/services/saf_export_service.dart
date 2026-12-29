@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
+import 'package:path/path.dart' as p;
 import 'package:saf_stream/saf_stream.dart';
 import 'package:saf_util/saf_util.dart';
+import 'package:saf_util/saf_util_platform_interface.dart';
 
 import '../utils/unique_file_path.dart';
 
@@ -63,21 +65,49 @@ class SafExportService {
   /// Writes [bytes] as `<fileName>.png` into the SAF tree [treeUri].
   /// A `.png` extension is appended if not already present.
   ///
-  /// Passes `overwrite: true` so re-exporting the same image replaces the
-  /// existing file. Without it, `saf_stream` silently disambiguates to
-  /// `name (1).png`, `name (2).png`, … — diverging from the plain-filesystem
-  /// export path, which overwrites via `File.writeAsBytes`.
+  /// Never replaces a file: a name taken by a different image gets the same
+  /// `_(2)`, `_(3)`, … suffix as a plain folder (`uniqueFilePath`), and a file
+  /// that already holds exactly these bytes is kept without a duplicate.
+  ///
+  /// `overwrite: false` makes `saf_stream` call `createDocument` directly, so
+  /// if the name is taken after our listing the storage provider picks another
+  /// (`name (1).png`) instead of truncating the existing file.
   Future<void> writePng(String treeUri, String fileName, Uint8List bytes) async {
-    final name = fileName.toLowerCase().endsWith('.png') ? fileName : '$fileName.png';
-    await writeFile(treeUri, name, 'image/png', bytes);
+    final base = fileName.toLowerCase().endsWith('.png')
+        ? fileName.substring(0, fileName.length - 4)
+        : fileName;
+    await writeFile(treeUri, '$base.png', 'image/png', bytes);
   }
 
-  /// Writes [bytes] as [fileName] (extension included) with [mimeType] into
-  /// the SAF tree [treeUri], replacing a file of the same name — for exports
-  /// that are not PNG, e.g. a saved reference's original JPEG/WebP.
-  Future<void> writeFile(
+  /// [writePng] for any format: [fileName] includes the extension, e.g. for a
+  /// saved reference's original JPEG/WebP. Returns the name that holds
+  /// [bytes].
+  Future<String> writeFile(
       String treeUri, String fileName, String mimeType, Uint8List bytes) async {
-    await _stream.writeFileBytes(treeUri, fileName, mimeType, bytes, overwrite: true);
+    final ext = p.extension(fileName);
+    final base = fileName.substring(0, fileName.length - ext.length);
+    // SD cards are case-insensitive.
+    final taken = {
+      for (final e in await _util.list(treeUri)) e.name.toLowerCase(): e,
+    };
+    var name = fileName;
+    for (var i = 2; ; i++) {
+      final existing = taken[name.toLowerCase()];
+      if (existing == null) break;
+      if (await _hasBytes(existing, bytes)) return existing.name;
+      name = '${base}_($i)$ext';
+    }
+    final file = await _stream.writeFileBytes(treeUri, name, mimeType, bytes);
+    return file.fileName ?? name;
+  }
+
+  Future<bool> _hasBytes(SafDocumentFile file, Uint8List bytes) async {
+    if (file.isDir || file.length != bytes.length) return false;
+    try {
+      return listEquals(await _stream.readFileBytes(file.uri), bytes);
+    } catch (_) {
+      return false; // unreadable: treat as a different file
+    }
   }
 
   /// Creates (if needed) the folder chain [relativePath] — a `/`-joined

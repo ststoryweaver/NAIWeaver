@@ -12,6 +12,7 @@ import 'package:gal/gal.dart';
 import 'package:provider/provider.dart';
 import '../../../core/l10n/l10n_extensions.dart';
 import '../../../core/services/preferences_service.dart';
+import '../../../core/services/image_exporter.dart';
 import '../../../core/services/novel_ai_service.dart' show mayHaveBeenCharged;
 import '../../../core/services/saf_export_service.dart';
 import '../../../core/theme/theme_extensions.dart';
@@ -184,18 +185,23 @@ class _GalleryScreenState extends State<GalleryScreen> {
     return result;
   }
 
-  Future<Uint8List> _maybeStripMetadata(Uint8List bytes) async {
-    final prefs = context.read<PreferencesService>();
-    if (prefs.stripMetadataOnExport) {
-      return stripMetadata(bytes);
-    }
-    return bytes;
-  }
-
   Future<void> _bulkExport(List<GalleryItem> selectedItems) async {
     final t = context.tRead;
     final prefs = context.read<PreferencesService>();
     final exportGallery = context.read<GalleryNotifier>();
+    final strip = prefs.stripMetadataOnExport;
+    // One image whose metadata can't be removed is skipped and reported; the
+    // rest of the selection is still exported.
+    final notStripped = <String>[];
+    Future<bool> tryExport(GalleryItem item, Future<void> Function() run) async {
+      try {
+        await run();
+        return true;
+      } on MetadataStripException {
+        notStripped.add(item.basename);
+        return false;
+      }
+    }
     try {
       // Honor a user-chosen export folder on mobile (previously ignored — the
       // bulk export always went to the device gallery, symptom #1 of #13).
@@ -217,9 +223,6 @@ class _GalleryScreenState extends State<GalleryScreen> {
         }
         int copied = 0;
         for (final item in selectedItems) {
-          var bytes = await item.file.readAsBytes();
-          bytes = await _maybeStripMetadata(bytes);
-          final name = p.basenameWithoutExtension(item.file.path);
           // The save-subfolder pattern (issue #27) applies to a picked folder
           // too — plain or SAF; each file keeps its gallery name.
           final targetDir = await galleryExportDir(
@@ -228,29 +231,28 @@ class _GalleryScreenState extends State<GalleryScreen> {
             baseDir: customFolder,
             savePathPattern: prefs.savePathPattern,
           );
-          if (SafExportService.isSafUri(targetDir)) {
-            await SafExportService.instance.writePng(targetDir, name, bytes);
-          } else {
-            final dir = Directory(targetDir);
-            if (!await dir.exists()) await dir.create(recursive: true);
-            await File(p.join(targetDir, item.basename)).writeAsBytes(bytes);
+          if (await tryExport(item,
+              () => exportLibraryFile(item.file, targetDir, strip: strip))) {
+            copied++;
           }
-          copied++;
         }
         if (mounted) {
           showAppSnackBar(context, context.l.gallerySavedToDeviceCount(copied, selectedItems.length), color: t.accent);
         }
       } else if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
         final album = prefs.exportAlbumName;
-        final hasAccess = await Gal.hasAccess();
-        if (!hasAccess) await Gal.requestAccess();
+        await requireGalleryAccess();
         int saved = 0;
         for (final item in selectedItems) {
-          var bytes = await item.file.readAsBytes();
-          bytes = await _maybeStripMetadata(bytes);
-          final name = p.basenameWithoutExtension(item.file.path);
-          await Gal.putImageBytes(bytes, name: name, album: album);
-          saved++;
+          if (await tryExport(item, () async {
+            final bytes = await prepareExportBytes(
+                await item.file.readAsBytes(),
+                strip: strip);
+            final name = p.basenameWithoutExtension(item.file.path);
+            await Gal.putImageBytes(bytes, name: name, album: album);
+          })) {
+            saved++;
+          }
         }
         if (mounted) {
           showAppSnackBar(context, context.l.gallerySavedToDeviceCount(saved, selectedItems.length), color: t.accent);
@@ -263,15 +265,18 @@ class _GalleryScreenState extends State<GalleryScreen> {
 
         int copied = 0;
         for (final item in selectedItems) {
-          final dest = p.join(dirPath, item.basename);
-          var bytes = await item.file.readAsBytes();
-          bytes = await _maybeStripMetadata(bytes);
-          await File(dest).writeAsBytes(bytes);
-          copied++;
+          if (await tryExport(item,
+              () => exportLibraryFile(item.file, dirPath, strip: strip))) {
+            copied++;
+          }
         }
         if (mounted) {
           showAppSnackBar(context, context.l.galleryExportedToFolder(copied, p.basename(dirPath)), color: t.accent);
         }
+      }
+      if (notStripped.isNotEmpty && mounted) {
+        showErrorSnackBar(context, context.l.galleryExportFailed(
+            '${const MetadataStripException()}: ${notStripped.join(', ')}'));
       }
     } catch (e) {
       if (mounted) {

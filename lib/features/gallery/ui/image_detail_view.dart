@@ -11,6 +11,7 @@ import 'package:gal/gal.dart';
 import 'package:provider/provider.dart';
 import '../../../core/l10n/l10n_extensions.dart';
 import '../../../core/services/preferences_service.dart';
+import '../../../core/services/image_exporter.dart';
 import '../../../core/services/saf_export_service.dart';
 import '../../../core/theme/theme_extensions.dart';
 import '../../../core/widgets/confirm_dialog.dart';
@@ -321,10 +322,10 @@ class _ImageDetailViewState extends State<ImageDetailView>
     final prefs = context.read<PreferencesService>();
     final exportGallery = context.read<GalleryNotifier>();
     final item = _currentItem;
+    final strip = prefs.stripMetadataOnExport;
     setState(() => _isExporting = true);
     try {
       final sourceFile = item.file;
-      final fileName = p.basename(sourceFile.path);
       final customFolder = prefs.exportFolderPath;
 
       // Honor a user-chosen export folder on mobile (previously ignored — the
@@ -343,11 +344,6 @@ class _ImageDetailViewState extends State<ImageDetailView>
           }
           return;
         }
-        var bytes = await sourceFile.readAsBytes();
-        if (prefs.stripMetadataOnExport) {
-          bytes = stripMetadata(bytes);
-        }
-        final name = p.basenameWithoutExtension(sourceFile.path);
         // The save-subfolder pattern (issue #27) applies to a picked folder
         // too — plain or SAF; the file keeps its gallery name.
         final targetDir = await galleryExportDir(
@@ -356,23 +352,14 @@ class _ImageDetailViewState extends State<ImageDetailView>
           baseDir: customFolder,
           savePathPattern: prefs.savePathPattern,
         );
-        if (SafExportService.isSafUri(targetDir)) {
-          await SafExportService.instance.writePng(targetDir, name, bytes);
-        } else {
-          final dir = Directory(targetDir);
-          if (!await dir.exists()) await dir.create(recursive: true);
-          await File(p.join(targetDir, fileName)).writeAsBytes(bytes);
-        }
+        await exportLibraryFile(sourceFile, targetDir, strip: strip);
         if (mounted) {
           showAppSnackBar(context, context.l.gallerySavedToDevice, color: t.accent);
         }
       } else if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
-        final hasAccess = await Gal.hasAccess();
-        if (!hasAccess) await Gal.requestAccess();
-        var bytes = await sourceFile.readAsBytes();
-        if (prefs.stripMetadataOnExport) {
-          bytes = stripMetadata(bytes);
-        }
+        await requireGalleryAccess();
+        final bytes = await prepareExportBytes(await sourceFile.readAsBytes(),
+            strip: strip);
         final name = p.basenameWithoutExtension(sourceFile.path);
         final album = prefs.exportAlbumName;
         await Gal.putImageBytes(bytes, name: name, album: album);
@@ -383,21 +370,20 @@ class _ImageDetailViewState extends State<ImageDetailView>
       } else {
         final result = await FilePicker.platform.saveFile(
           dialogTitle: context.l.galleryExportImageDialog,
-          fileName: fileName,
+          fileName: '${p.basenameWithoutExtension(sourceFile.path)}'
+              '.${exportExtension(sourceFile.path, strip: strip)}',
           type: FileType.image,
         );
         if (result == null) return;
 
-        if (prefs.stripMetadataOnExport) {
-          var bytes = await sourceFile.readAsBytes();
-          bytes = stripMetadata(bytes);
-          await File(result).writeAsBytes(bytes);
-        } else {
-          await sourceFile.copy(result);
-        }
+        final written = await writePickedExport(
+          result,
+          await prepareExportBytes(await sourceFile.readAsBytes(), strip: strip),
+          isOriginal: await isSamePath(result, sourceFile.path),
+        );
 
         if (mounted) {
-          showAppSnackBar(context, context.l.gallerySavedTo(p.basename(result)), color: t.accent);
+          showAppSnackBar(context, context.l.gallerySavedTo(p.basename(written)), color: t.accent);
         }
       }
     } catch (e) {
