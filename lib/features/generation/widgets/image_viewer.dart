@@ -1,3 +1,4 @@
+import '../../../core/l10n/l10n_extensions.dart';
 import '../../../core/utils/image_utils.dart';
 import '../../../core/widgets/checkerboard.dart';
 import 'dart:typed_data';
@@ -207,7 +208,7 @@ class _ImagePreviewViewerState extends State<ImagePreviewViewer>
                       children: [
                         Icon(Icons.file_download, size: 48, color: t.textPrimary),
                         const SizedBox(height: 16),
-                        Text("DROP TO IMPORT SETTINGS", style: TextStyle(color: t.textPrimary, fontSize: t.fontSize(12), letterSpacing: 2, fontWeight: FontWeight.bold)),
+                        Text(context.l.dropOverlay.toUpperCase(), textAlign: TextAlign.center, style: TextStyle(color: t.textPrimary, fontSize: t.fontSize(12), letterSpacing: 2, fontWeight: FontWeight.bold)),
                       ],
                     ),
                   ),

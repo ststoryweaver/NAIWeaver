@@ -1637,6 +1637,22 @@ class GenerationNotifier extends ChangeNotifier {
     );
   }
 
+  /// What could be imported from an image whose [metadata] was already
+  /// extracted, or null when there is nothing usable in it.
+  MetadataImportResult? importableMetadata(Uint8List bytes, Map<String, String>? metadata) {
+    try {
+      final result = _metadataImportService.resultFrom(
+        metadata,
+        bytes,
+        smartStyleImport: _prefs.smartStyleImport,
+        availableStyles: _state.styles,
+      );
+      return result.availableCategories.isEmpty ? null : result;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Apply a parsed metadata result, importing only the selected categories.
   ///
   /// The viewer shows the imported file afterwards, which has no record to be
@@ -1724,23 +1740,6 @@ class GenerationNotifier extends ChangeNotifier {
       _imageSaved = true;
     }
     notifyListeners();
-  }
-
-  /// Import all metadata from a PNG file (used by drag-and-drop).
-  Future<void> importImageMetadata(File file) async {
-    _state = _state.copyWith(isLoading: true);
-    notifyListeners();
-
-    try {
-      final result = await parseImageMetadata(file);
-      applyImportedMetadata(result, ImportCategory.values.toSet());
-    } catch (e) {
-      debugPrint("Metadata extraction error: $e");
-      rethrow;
-    } finally {
-      _state = _state.copyWith(isLoading: false);
-      notifyListeners();
-    }
   }
 
   Future<void> savePreset(String name) async {

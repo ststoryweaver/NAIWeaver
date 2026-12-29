@@ -8,7 +8,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'l10n/app_localizations.dart';
-import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -34,7 +33,9 @@ import 'core/theme/theme_extensions.dart';
 import 'core/theme/vision_tokens.dart';
 import 'features/generation/providers/generation_notifier.dart';
 import 'features/generation/widgets/anlas_chip.dart';
+import 'features/generation/widgets/image_paste_region.dart';
 import 'features/generation/widgets/image_viewer.dart';
+import 'features/generation/widgets/incoming_image_handler.dart';
 import 'features/generation/widgets/settings_panel.dart';
 import 'features/tools/tools_hub_screen.dart';
 import 'features/tools/providers/wildcard_notifier.dart';
@@ -367,6 +368,7 @@ class _SimpleGeneratorAppState extends State<SimpleGeneratorApp> with SingleTick
   bool _isTouchingSuggestions = false;
   int _tagSuggestionIndex = -1;
   final FocusNode _globalFocusNode = FocusNode(skipTraversal: true);
+  final IncomingImageHandler _incomingImages = IncomingImageHandler();
 
   @override
   void initState() {
@@ -662,7 +664,7 @@ class _SimpleGeneratorAppState extends State<SimpleGeneratorApp> with SingleTick
     final useSidebar = isWidescreenLayout(context, themeNotifier.sidebarLayoutMode);
     final promptOnLeft = themeNotifier.sidebarPromptPosition == 'left';
 
-    Widget scaffold = Focus(
+    final scaffold = Focus(
       focusNode: _globalFocusNode,
       onKeyEvent: (node, event) {
         if (event is! KeyDownEvent && event is! KeyRepeatEvent) return KeyEventResult.ignored;
@@ -787,25 +789,7 @@ class _SimpleGeneratorAppState extends State<SimpleGeneratorApp> with SingleTick
       ),
     );
 
-    return isDesktopPlatform()
-          ? DropTarget(
-              onDragDone: (details) async {
-                if (details.files.isNotEmpty) {
-                  try {
-                    await notifier.importImageMetadata(File(details.files.first.path));
-                  } catch (e) {
-                    if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(context.l.mainImportFailed(e.toString()))),
-                    );
-                  }
-                }
-              },
-              onDragEntered: (details) => notifier.setDragging(true),
-              onDragExited: (details) => notifier.setDragging(false),
-              child: scaffold,
-            )
-          : scaffold;
+    return IncomingImageDropTarget(handler: _incomingImages, child: scaffold);
   }
 
   // — Default body (classic bottom-sheet layout) —
@@ -1075,7 +1059,7 @@ class _SimpleGeneratorAppState extends State<SimpleGeneratorApp> with SingleTick
                   onFocusChange: (hasFocus) {
                     if (!hasFocus) {
                       Future.delayed(const Duration(milliseconds: 200), () {
-                        if (!_isTouchingSuggestions) {
+                        if (mounted && !_isTouchingSuggestions) {
                           notifier.clearTagSuggestions();
                           setState(() => _tagSuggestionIndex = -1);
                         }
@@ -1146,8 +1130,11 @@ class _SimpleGeneratorAppState extends State<SimpleGeneratorApp> with SingleTick
                         PointerDeviceKind.stylus,
                       },
                     ),
-                    child: TextField(
+                    child: ImagePasteRegion(
+                      onImages: (files) => _incomingImages.open(this.context, files),
+                      builder: (contextMenuBuilder) => TextField(
                     controller: notifier.promptController,
+                    contextMenuBuilder: contextMenuBuilder,
                     maxLines: useSidebarStyle ? 5 : (mobile ? t.promptMaxLines + 2 : t.promptMaxLines + 1),
                     onChanged: (val) {
                       notifier.handleTagSuggestions(val, notifier.promptController.selection);
@@ -1155,7 +1142,7 @@ class _SimpleGeneratorAppState extends State<SimpleGeneratorApp> with SingleTick
                     },
                     onTapOutside: (_) {
                       Future.delayed(const Duration(milliseconds: 200), () {
-                        if (!_isTouchingSuggestions) {
+                        if (mounted && !_isTouchingSuggestions) {
                           notifier.clearTagSuggestions();
                         }
                       });
@@ -1184,6 +1171,7 @@ class _SimpleGeneratorAppState extends State<SimpleGeneratorApp> with SingleTick
                       ),
                     ),
                   ),
+                    ),
                   ),
                 ),
               ),

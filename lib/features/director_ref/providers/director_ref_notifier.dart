@@ -29,7 +29,11 @@ class DirectorRefNotifier extends ChangeNotifier {
     if (prefs != null) _prefs = prefs;
   }
 
-  Future<void> addReference(Uint8List imageBytes) async {
+  /// Returns false when [imageBytes] could not be processed (nothing is added).
+  Future<bool> addReference(
+    Uint8List imageBytes, {
+    DirectorReferenceType type = DirectorReferenceType.character,
+  }) async {
     _isProcessing = true;
     notifyListeners();
 
@@ -40,12 +44,15 @@ class DirectorRefNotifier extends ChangeNotifier {
         originalImageBytes: imageBytes,
         processedBase64: v45,
         processedV5Base64: v5,
+        type: type,
         strength: _defaultStrength,
         fidelity: _defaultFidelity,
       );
       _references = List.from(_references)..add(ref);
+      return true;
     } catch (e) {
       debugPrint('DirectorRefNotifier: Failed to process image: $e');
+      return false;
     } finally {
       _isProcessing = false;
       notifyListeners();

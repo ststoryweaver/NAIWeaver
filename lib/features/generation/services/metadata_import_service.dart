@@ -177,7 +177,22 @@ class MetadataImportService {
   }) async {
     final bytes = await file.readAsBytes();
     final metadata = await compute(extractMetadata, bytes);
+    return resultFrom(
+      metadata,
+      bytes,
+      smartStyleImport: smartStyleImport,
+      availableStyles: availableStyles,
+    );
+  }
 
+  /// The import result for [metadata] already extracted from [bytes] with
+  /// [extractMetadata]. Throws when there is nothing to import.
+  MetadataImportResult resultFrom(
+    Map<String, String>? metadata,
+    Uint8List bytes, {
+    required bool smartStyleImport,
+    List<PromptStyle> availableStyles = const [],
+  }) {
     if (metadata == null || metadata.isEmpty) {
       throw Exception("No metadata found");
     }

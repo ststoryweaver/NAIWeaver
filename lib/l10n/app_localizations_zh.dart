@@ -3995,15 +3995,158 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get dropOverlay => '松开后选择用途';
+
+  @override
+  String get dropTitle => '要如何使用这张图片？';
+
+  @override
+  String dropTitleMany(int count) {
+    return '要如何使用这 $count 张图片？';
+  }
+
+  @override
+  String get dropHasMetadata => '这张图片带有元数据！要改为导入元数据吗？';
+
+  @override
+  String get dropImportSettings => '从这张图片导入设置';
+
+  @override
+  String get dropImportSettingsDesc => '下一步选择要导入的部分，在此之前不会有任何改动。';
+
+  @override
+  String get dropImg2img => '图生图';
+
+  @override
+  String get dropImg2imgDesc => '在图生图与局部重绘编辑器中打开';
+
+  @override
+  String get dropReference => '精准参考';
+
+  @override
+  String get dropReferenceDesc => '选择要参考的内容。每个参考在每次生成一张图片时消耗 5 Anlas。';
+
+  @override
+  String get dropVibe => '氛围迁移';
+
+  @override
+  String get dropVibeDesc => '立即发送到 NovelAI 编码，可能消耗 Anlas';
+
+  @override
+  String dropVibeManyDesc(int count) {
+    return '立即将全部 $count 张发送到 NovelAI 编码，每张都可能消耗 Anlas';
+  }
+
+  @override
+  String get dropDirectorTools => '导演工具';
+
+  @override
+  String get dropDirectorToolsDesc => '打开以进行去除背景、线稿、草图、表情等处理';
+
+  @override
+  String dropNotOnModel(String model) {
+    return '$model 暂不支持。请切换到 V4.5 使用。';
+  }
+
+  @override
+  String get dropVibeConflict => '精准参考启用时不可用：NovelAI 不接受两者同时使用。请先移除或停用参考。';
+
+  @override
+  String get dropManyHint => '要导入设置或在工具中打开，请一次只拖入一张。';
+
+  @override
+  String get dropPastedNoSettings => '复制的图像不包含设置。要导入设置，请复制或拖入图片文件本身。';
+
+  @override
+  String get dropPastedName => '粘贴的图片';
+
+  @override
+  String dropSkipped(String names) {
+    return '无法打开，已略过：$names';
+  }
+
+  @override
+  String dropNotImage(String name) {
+    return '$name 不是应用可读取的图片。请使用 PNG、JPEG、WebP、GIF 或 BMP。';
+  }
+
+  @override
+  String dropDamaged(String name) {
+    return '$name 已损坏或不完整，无法打开。';
+  }
+
+  @override
+  String dropTooLarge(String name, int mb, int mp) {
+    return '$name 过大。上限为 $mb MB 和 $mp 百万像素。';
+  }
+
+  @override
+  String dropUnreadable(String name) {
+    return '无法读取 $name。';
+  }
+
+  @override
+  String get dropNoneUsable => '这些文件中没有可打开的图片。';
+
+  @override
+  String dropTooMany(int max) {
+    return '一次拖入的文件过多，上限为 $max 个。';
+  }
+
+  @override
+  String get dropReading => '正在读取图片...';
+
+  @override
+  String get dropReplaceTitle => '替换图生图中的图片？';
+
+  @override
+  String get dropReplaceConfirm => '替换';
+
+  @override
+  String get dropReplaceToolsTitle => '替换导演工具中的图片？';
+
+  @override
+  String get dropReplaceToolsMessage => '未保存的结果将会丢失。';
+
+  @override
+  String get dropSettingsImported => '已导入设置';
+
+  @override
+  String dropReferenceAdded(String type) {
+    return '已添加为精准参考：$type';
+  }
+
+  @override
+  String dropReferencesAdded(int count, String type) {
+    return '已添加 $count 个精准参考：$type';
+  }
+
+  @override
+  String dropReferenceFailed(String name) {
+    return '无法将 $name 用作参考';
+  }
+
+  @override
+  String get dropVibeEncoding => '正在通过 NovelAI 编码...';
+
+  @override
+  String dropVibesAdded(int count) {
+    return '已添加 $count 个氛围';
+  }
+
+  @override
+  String dropVibesPartial(int done, int count, String error) {
+    return '已添加 $count 个氛围中的 $done 个，随后停止：$error';
+  }
+
+  @override
+  String get dropNothingToPaste => '剪贴板中没有文字或图片';
+
+  @override
   String get naiMayBeCharged => '未收到 NovelAI 的响应，但可能已经扣费。重试前请先检查 Anlas 余额。';
 
   @override
   String imageSaveFailed(String error) {
     return '无法保存图像：$error';
-  }
-
-  @override
-  String mainImportFailed(String error) {
-    return '导入设置失败：$error';
   }
 }

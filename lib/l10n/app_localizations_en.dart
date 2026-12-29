@@ -4088,16 +4088,169 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get dropOverlay => 'Drop to choose what to do';
+
+  @override
+  String get dropTitle => 'What do you want to do with this image?';
+
+  @override
+  String dropTitleMany(int count) {
+    return 'What do you want to do with these $count images?';
+  }
+
+  @override
+  String get dropHasMetadata =>
+      'This image has metadata! Did you want to import that instead?';
+
+  @override
+  String get dropImportSettings => 'Import settings from this image';
+
+  @override
+  String get dropImportSettingsDesc =>
+      'You choose which parts next. Nothing changes until then.';
+
+  @override
+  String get dropImg2img => 'Image to image';
+
+  @override
+  String get dropImg2imgDesc => 'Open it in the img2img and inpaint editor';
+
+  @override
+  String get dropReference => 'Precise Reference';
+
+  @override
+  String get dropReferenceDesc =>
+      'Pick what to take from it. Each reference costs 5 Anlas per generated image.';
+
+  @override
+  String get dropVibe => 'Vibe Transfer';
+
+  @override
+  String get dropVibeDesc =>
+      'Sends it to NovelAI to be encoded right away, which may cost Anlas';
+
+  @override
+  String dropVibeManyDesc(int count) {
+    return 'Sends all $count to NovelAI to be encoded right away, which may cost Anlas for each';
+  }
+
+  @override
+  String get dropDirectorTools => 'Director Tools';
+
+  @override
+  String get dropDirectorToolsDesc =>
+      'Open it for background removal, line art, sketch, emotion and more';
+
+  @override
+  String dropNotOnModel(String model) {
+    return 'Not available on $model yet. Switch to V4.5 to use it.';
+  }
+
+  @override
+  String get dropVibeConflict =>
+      'Off while a Precise Reference is active: NovelAI doesn\'t accept both. Remove or disable the reference first.';
+
+  @override
+  String get dropManyHint =>
+      'To import settings or open an image in a tool, drop one at a time.';
+
+  @override
+  String get dropPastedNoSettings =>
+      'A copied picture carries no settings. To import them, copy or drop the image file itself.';
+
+  @override
+  String get dropPastedName => 'Pasted image';
+
+  @override
+  String dropSkipped(String names) {
+    return 'Left out, could not be opened: $names';
+  }
+
+  @override
+  String dropNotImage(String name) {
+    return '$name is not an image the app can read. Use PNG, JPEG, WebP, GIF or BMP.';
+  }
+
+  @override
+  String dropDamaged(String name) {
+    return '$name is damaged or incomplete and can\'t be opened.';
+  }
+
+  @override
+  String dropTooLarge(String name, int mb, int mp) {
+    return '$name is too large. The limit is $mb MB and $mp megapixels.';
+  }
+
+  @override
+  String dropUnreadable(String name) {
+    return '$name could not be read.';
+  }
+
+  @override
+  String get dropNoneUsable =>
+      'None of these files is an image the app can open.';
+
+  @override
+  String dropTooMany(int max) {
+    return 'Too many files at once. The limit is $max.';
+  }
+
+  @override
+  String get dropReading => 'Reading image...';
+
+  @override
+  String get dropReplaceTitle => 'Replace the image in img2img?';
+
+  @override
+  String get dropReplaceConfirm => 'Replace';
+
+  @override
+  String get dropReplaceToolsTitle => 'Replace the image in Director Tools?';
+
+  @override
+  String get dropReplaceToolsMessage =>
+      'Its result will be lost if you haven\'t saved it.';
+
+  @override
+  String get dropSettingsImported => 'Settings imported';
+
+  @override
+  String dropReferenceAdded(String type) {
+    return 'Added as Precise Reference: $type';
+  }
+
+  @override
+  String dropReferencesAdded(int count, String type) {
+    return 'Added $count Precise References: $type';
+  }
+
+  @override
+  String dropReferenceFailed(String name) {
+    return 'Could not use $name as a reference';
+  }
+
+  @override
+  String get dropVibeEncoding => 'Encoding with NovelAI...';
+
+  @override
+  String dropVibesAdded(int count) {
+    return 'Added $count vibes';
+  }
+
+  @override
+  String dropVibesPartial(int done, int count, String error) {
+    return 'Added $done of $count vibes, then stopped: $error';
+  }
+
+  @override
+  String get dropNothingToPaste => 'The clipboard has no text or image';
+
+  @override
   String get naiMayBeCharged =>
       'NovelAI\'s answer never arrived. It may have charged for this anyway: check your Anlas before trying again.';
 
   @override
   String imageSaveFailed(String error) {
     return 'Could not save the image: $error';
-  }
-
-  @override
-  String mainImportFailed(String error) {
-    return 'Failed to import settings: $error';
   }
 }

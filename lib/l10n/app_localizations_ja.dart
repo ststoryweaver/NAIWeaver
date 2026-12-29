@@ -4013,16 +4013,162 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get dropOverlay => 'ドロップして使い方を選ぶ';
+
+  @override
+  String get dropTitle => 'この画像をどうしますか？';
+
+  @override
+  String dropTitleMany(int count) {
+    return 'この$count枚の画像をどうしますか？';
+  }
+
+  @override
+  String get dropHasMetadata => 'この画像にはメタデータがあります。代わりにそれを読み込みますか？';
+
+  @override
+  String get dropImportSettings => 'この画像から設定を読み込む';
+
+  @override
+  String get dropImportSettingsDesc => '次の画面で読み込む項目を選べます。それまで何も変わりません。';
+
+  @override
+  String get dropImg2img => 'img2img';
+
+  @override
+  String get dropImg2imgDesc => 'img2img・インペイントエディタで開く';
+
+  @override
+  String get dropReference => 'プリサイスリファレンス';
+
+  @override
+  String get dropReferenceDesc =>
+      '何を参考にするか選んでください。リファレンス1つにつき、生成画像1枚あたり5 Anlasかかります。';
+
+  @override
+  String get dropVibe => 'バイブトランスファー';
+
+  @override
+  String get dropVibeDesc => 'すぐにNovelAIへ送信してエンコードします。Anlasがかかる場合があります';
+
+  @override
+  String dropVibeManyDesc(int count) {
+    return '$count枚すべてをすぐにNovelAIへ送信してエンコードします。1枚ごとにAnlasがかかる場合があります';
+  }
+
+  @override
+  String get dropDirectorTools => 'ディレクターツール';
+
+  @override
+  String get dropDirectorToolsDesc => '背景除去、線画、スケッチ、表情変更などで開く';
+
+  @override
+  String dropNotOnModel(String model) {
+    return '$modelではまだ使えません。使うにはV4.5に切り替えてください。';
+  }
+
+  @override
+  String get dropVibeConflict =>
+      'プリサイスリファレンスが有効な間は使えません。NovelAIは両方を同時に受け付けないため、先にリファレンスを削除するか無効にしてください。';
+
+  @override
+  String get dropManyHint => '設定の読み込みやツールで開くには、1枚ずつドロップしてください。';
+
+  @override
+  String get dropPastedNoSettings =>
+      'コピーした画像には設定が含まれません。読み込むには、画像ファイル自体をコピーするかドロップしてください。';
+
+  @override
+  String get dropPastedName => '貼り付けた画像';
+
+  @override
+  String dropSkipped(String names) {
+    return '開けなかったため除外: $names';
+  }
+
+  @override
+  String dropNotImage(String name) {
+    return '$nameは対応している画像ではありません。PNG、JPEG、WebP、GIF、BMPを使ってください。';
+  }
+
+  @override
+  String dropDamaged(String name) {
+    return '$nameは破損しているか不完全なため、開けません。';
+  }
+
+  @override
+  String dropTooLarge(String name, int mb, int mp) {
+    return '$nameは大きすぎます。上限は$mb MB、$mpメガピクセルです。';
+  }
+
+  @override
+  String dropUnreadable(String name) {
+    return '$nameを読み取れませんでした。';
+  }
+
+  @override
+  String get dropNoneUsable => '開ける画像がありませんでした。';
+
+  @override
+  String dropTooMany(int max) {
+    return '一度に扱えるファイルは$max個までです。';
+  }
+
+  @override
+  String get dropReading => '画像を読み込んでいます...';
+
+  @override
+  String get dropReplaceTitle => 'img2imgの画像を置き換えますか？';
+
+  @override
+  String get dropReplaceConfirm => '置き換える';
+
+  @override
+  String get dropReplaceToolsTitle => 'ディレクターツールの画像を置き換えますか？';
+
+  @override
+  String get dropReplaceToolsMessage => '保存していない結果は失われます。';
+
+  @override
+  String get dropSettingsImported => '設定を読み込みました';
+
+  @override
+  String dropReferenceAdded(String type) {
+    return 'プリサイスリファレンスとして追加しました: $type';
+  }
+
+  @override
+  String dropReferencesAdded(int count, String type) {
+    return 'プリサイスリファレンスを$count件追加しました: $type';
+  }
+
+  @override
+  String dropReferenceFailed(String name) {
+    return '$nameをリファレンスとして使えませんでした';
+  }
+
+  @override
+  String get dropVibeEncoding => 'NovelAIでエンコードしています...';
+
+  @override
+  String dropVibesAdded(int count) {
+    return 'バイブを$count件追加しました';
+  }
+
+  @override
+  String dropVibesPartial(int done, int count, String error) {
+    return '$count件中$done件のバイブを追加したところで停止しました: $error';
+  }
+
+  @override
+  String get dropNothingToPaste => 'クリップボードにテキストも画像もありません';
+
+  @override
   String get naiMayBeCharged =>
       'NovelAIからの応答を受け取れませんでした。すでに料金が発生している可能性があります。再試行する前にAnlas残高を確認してください。';
 
   @override
   String imageSaveFailed(String error) {
     return '画像を保存できませんでした: $error';
-  }
-
-  @override
-  String mainImportFailed(String error) {
-    return '設定のインポートに失敗しました: $error';
   }
 }

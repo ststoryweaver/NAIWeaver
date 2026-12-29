@@ -7500,6 +7500,246 @@ abstract class AppLocalizations {
   /// **'TAG LISTS ({selected}/{total})'**
   String packTagSourcesSection(int selected, int total);
 
+  /// No description provided for @dropOverlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Drop to choose what to do'**
+  String get dropOverlay;
+
+  /// No description provided for @dropTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What do you want to do with this image?'**
+  String get dropTitle;
+
+  /// No description provided for @dropTitleMany.
+  ///
+  /// In en, this message translates to:
+  /// **'What do you want to do with these {count} images?'**
+  String dropTitleMany(int count);
+
+  /// No description provided for @dropHasMetadata.
+  ///
+  /// In en, this message translates to:
+  /// **'This image has metadata! Did you want to import that instead?'**
+  String get dropHasMetadata;
+
+  /// No description provided for @dropImportSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Import settings from this image'**
+  String get dropImportSettings;
+
+  /// No description provided for @dropImportSettingsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'You choose which parts next. Nothing changes until then.'**
+  String get dropImportSettingsDesc;
+
+  /// No description provided for @dropImg2img.
+  ///
+  /// In en, this message translates to:
+  /// **'Image to image'**
+  String get dropImg2img;
+
+  /// No description provided for @dropImg2imgDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Open it in the img2img and inpaint editor'**
+  String get dropImg2imgDesc;
+
+  /// No description provided for @dropReference.
+  ///
+  /// In en, this message translates to:
+  /// **'Precise Reference'**
+  String get dropReference;
+
+  /// No description provided for @dropReferenceDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick what to take from it. Each reference costs 5 Anlas per generated image.'**
+  String get dropReferenceDesc;
+
+  /// No description provided for @dropVibe.
+  ///
+  /// In en, this message translates to:
+  /// **'Vibe Transfer'**
+  String get dropVibe;
+
+  /// No description provided for @dropVibeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Sends it to NovelAI to be encoded right away, which may cost Anlas'**
+  String get dropVibeDesc;
+
+  /// No description provided for @dropVibeManyDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Sends all {count} to NovelAI to be encoded right away, which may cost Anlas for each'**
+  String dropVibeManyDesc(int count);
+
+  /// No description provided for @dropDirectorTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Director Tools'**
+  String get dropDirectorTools;
+
+  /// No description provided for @dropDirectorToolsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Open it for background removal, line art, sketch, emotion and more'**
+  String get dropDirectorToolsDesc;
+
+  /// No description provided for @dropNotOnModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Not available on {model} yet. Switch to V4.5 to use it.'**
+  String dropNotOnModel(String model);
+
+  /// No description provided for @dropVibeConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'Off while a Precise Reference is active: NovelAI doesn\'t accept both. Remove or disable the reference first.'**
+  String get dropVibeConflict;
+
+  /// No description provided for @dropManyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'To import settings or open an image in a tool, drop one at a time.'**
+  String get dropManyHint;
+
+  /// No description provided for @dropPastedNoSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'A copied picture carries no settings. To import them, copy or drop the image file itself.'**
+  String get dropPastedNoSettings;
+
+  /// No description provided for @dropPastedName.
+  ///
+  /// In en, this message translates to:
+  /// **'Pasted image'**
+  String get dropPastedName;
+
+  /// No description provided for @dropSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'Left out, could not be opened: {names}'**
+  String dropSkipped(String names);
+
+  /// No description provided for @dropNotImage.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is not an image the app can read. Use PNG, JPEG, WebP, GIF or BMP.'**
+  String dropNotImage(String name);
+
+  /// No description provided for @dropDamaged.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is damaged or incomplete and can\'t be opened.'**
+  String dropDamaged(String name);
+
+  /// No description provided for @dropTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is too large. The limit is {mb} MB and {mp} megapixels.'**
+  String dropTooLarge(String name, int mb, int mp);
+
+  /// No description provided for @dropUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} could not be read.'**
+  String dropUnreadable(String name);
+
+  /// No description provided for @dropNoneUsable.
+  ///
+  /// In en, this message translates to:
+  /// **'None of these files is an image the app can open.'**
+  String get dropNoneUsable;
+
+  /// No description provided for @dropTooMany.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many files at once. The limit is {max}.'**
+  String dropTooMany(int max);
+
+  /// No description provided for @dropReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading image...'**
+  String get dropReading;
+
+  /// No description provided for @dropReplaceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace the image in img2img?'**
+  String get dropReplaceTitle;
+
+  /// No description provided for @dropReplaceConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace'**
+  String get dropReplaceConfirm;
+
+  /// No description provided for @dropReplaceToolsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace the image in Director Tools?'**
+  String get dropReplaceToolsTitle;
+
+  /// No description provided for @dropReplaceToolsMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Its result will be lost if you haven\'t saved it.'**
+  String get dropReplaceToolsMessage;
+
+  /// No description provided for @dropSettingsImported.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings imported'**
+  String get dropSettingsImported;
+
+  /// No description provided for @dropReferenceAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Added as Precise Reference: {type}'**
+  String dropReferenceAdded(String type);
+
+  /// No description provided for @dropReferencesAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Added {count} Precise References: {type}'**
+  String dropReferencesAdded(int count, String type);
+
+  /// No description provided for @dropReferenceFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not use {name} as a reference'**
+  String dropReferenceFailed(String name);
+
+  /// No description provided for @dropVibeEncoding.
+  ///
+  /// In en, this message translates to:
+  /// **'Encoding with NovelAI...'**
+  String get dropVibeEncoding;
+
+  /// No description provided for @dropVibesAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Added {count} vibes'**
+  String dropVibesAdded(int count);
+
+  /// No description provided for @dropVibesPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Added {done} of {count} vibes, then stopped: {error}'**
+  String dropVibesPartial(int done, int count, String error);
+
+  /// No description provided for @dropNothingToPaste.
+  ///
+  /// In en, this message translates to:
+  /// **'The clipboard has no text or image'**
+  String get dropNothingToPaste;
+
   /// No description provided for @naiMayBeCharged.
   ///
   /// In en, this message translates to:
@@ -7511,12 +7751,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not save the image: {error}'**
   String imageSaveFailed(String error);
-
-  /// No description provided for @mainImportFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Failed to import settings: {error}'**
-  String mainImportFailed(String error);
 }
 
 class _AppLocalizationsDelegate
