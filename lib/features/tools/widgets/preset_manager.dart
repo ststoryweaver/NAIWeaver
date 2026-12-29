@@ -6,6 +6,7 @@ import '../../../core/l10n/l10n_extensions.dart';
 import '../../../core/theme/theme_extensions.dart';
 import '../../../core/theme/vision_tokens.dart';
 import '../../../core/widgets/confirm_dialog.dart';
+import '../../../core/widgets/value_text_field.dart';
 import '../../../core/widgets/vision_slider.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../core/widgets/tag_suggestion_overlay.dart';
@@ -137,24 +138,26 @@ class _PresetManagerContentState extends State<_PresetManagerContent> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                l.presetManager,
-                style: TextStyle(
-                  color: t.textPrimary,
-                  fontSize: t.fontSize(16),
-                  letterSpacing: 4,
-                  fontWeight: FontWeight.w900,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l.presetManager,
+                  style: TextStyle(
+                    color: t.textPrimary,
+                    fontSize: t.fontSize(16),
+                    letterSpacing: 4,
+                    fontWeight: FontWeight.w900,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                l.presetManageDesc,
-                style: TextStyle(color: t.hintText, fontSize: t.fontSize(9), letterSpacing: 2),
-              ),
-            ],
+                const SizedBox(height: 8),
+                Text(
+                  l.presetManageDesc,
+                  style: TextStyle(color: t.hintText, fontSize: t.fontSize(9), letterSpacing: 2),
+                ),
+              ],
+            ),
           ),
           if (notifier.state.isModified)
             TextButton.icon(
@@ -396,6 +399,9 @@ class _PresetManagerContentState extends State<_PresetManagerContent> {
         Text(label, style: TextStyle(color: t.textMinimal, fontSize: t.fontSize(8), letterSpacing: 1)),
         const SizedBox(height: 4),
         TextField(
+          // These controllers are shared by every preset: a fresh field per
+          // preset stops undo from bringing back the last preset's text.
+          key: ValueKey(context.read<PresetNotifier>().state.originalName),
           controller: controller,
           maxLines: maxLines,
           onChanged: onChanged,
@@ -659,7 +665,7 @@ class _PresetManagerContentState extends State<_PresetManagerContent> {
                     const SizedBox(height: 8),
                     _buildMiniTextField(
                       label: l.presetPrompt,
-                      initialValue: char.prompt,
+                      value: char.prompt,
                       onChanged: (val) {
                         final updated = List<NaiCharacter>.from(preset.characters);
                         updated[index] = char.copyWith(prompt: val);
@@ -670,7 +676,7 @@ class _PresetManagerContentState extends State<_PresetManagerContent> {
                     const SizedBox(height: 8),
                     _buildMiniTextField(
                       label: "UC",
-                      initialValue: char.uc,
+                      value: char.uc,
                       onChanged: (val) {
                         final updated = List<NaiCharacter>.from(preset.characters);
                         updated[index] = char.copyWith(uc: val);
@@ -888,14 +894,14 @@ class _PresetManagerContentState extends State<_PresetManagerContent> {
     }
   }
 
-  Widget _buildMiniTextField({required String label, required String initialValue, required Function(String) onChanged, required VisionTokens t}) {
+  Widget _buildMiniTextField({required String label, required String value, required ValueChanged<String> onChanged, required VisionTokens t}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(label, style: TextStyle(color: t.textMinimal, fontSize: t.fontSize(7), letterSpacing: 1)),
         const SizedBox(height: 2),
-        TextField(
-          controller: TextEditingController(text: initialValue)..selection = TextSelection.collapsed(offset: initialValue.length),
+        ValueTextField(
+          value: value,
           onChanged: onChanged,
           style: TextStyle(color: t.textSecondary, fontSize: t.fontSize(10)),
           decoration: InputDecoration(

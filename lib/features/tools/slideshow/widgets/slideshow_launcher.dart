@@ -6,6 +6,7 @@ import '../../../../core/theme/theme_extensions.dart';
 import '../../../../core/theme/vision_tokens.dart';
 import '../../../../core/utils/responsive.dart';
 import '../../../../core/widgets/confirm_dialog.dart';
+import '../../../../core/widgets/value_text_field.dart';
 import '../../../../core/widgets/vision_slider.dart';
 import '../../../gallery/providers/gallery_notifier.dart';
 import '../models/slideshow_config.dart';
@@ -595,9 +596,8 @@ class _SlideshowLauncherState extends State<SlideshowLauncher> {
     required ValueChanged<String> onChanged,
     required VisionTokens t,
   }) {
-    return TextField(
-      controller: TextEditingController(text: value)
-        ..selection = TextSelection.collapsed(offset: value.length),
+    return ValueTextField(
+      value: value,
       onChanged: onChanged,
       style: TextStyle(
           color: t.textSecondary, fontSize: t.fontSize(13), height: 1.5),

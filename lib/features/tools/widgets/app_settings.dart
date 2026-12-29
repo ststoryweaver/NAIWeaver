@@ -1,6 +1,6 @@
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -27,6 +27,7 @@ import '../../../core/utils/nai_filename.dart';
 import '../../../core/utils/removable_storage.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../core/widgets/pin_lock_gate.dart';
+import '../../../core/widgets/value_text_field.dart';
 import '../../gallery/providers/gallery_notifier.dart';
 import '../../generation/providers/generation_notifier.dart';
 import '../tools_hub_screen.dart';
@@ -208,7 +209,9 @@ class _AppSettingsState extends State<AppSettings> {
               t: t,
             ),
           ],
-          if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) ...[
+          if (!kIsWeb &&
+              (defaultTargetPlatform == TargetPlatform.android ||
+                  defaultTargetPlatform == TargetPlatform.iOS)) ...[
             const SizedBox(height: 12),
             _buildShelfToggle(
               label: l.settingsExportButton.toUpperCase(),
@@ -236,7 +239,10 @@ class _AppSettingsState extends State<AppSettings> {
               label: l.settingsExportAlbum.toUpperCase(),
               description: l.settingsExportAlbumDesc,
               value: prefs.exportAlbumName,
-              onChanged: (value) => prefs.setExportAlbumName(value),
+              // Saved as typed; clearing the box keeps the last name.
+              onChanged: (value) {
+                if (value.trim().isNotEmpty) prefs.setExportAlbumName(value);
+              },
               t: t,
             ),
           ],
@@ -1002,8 +1008,8 @@ class _AppSettingsState extends State<AppSettings> {
         const SizedBox(height: 8),
         SizedBox(
           height: 36,
-          child: TextField(
-            controller: TextEditingController(text: value),
+          child: ValueTextField(
+            value: value,
             style: TextStyle(fontSize: t.fontSize(11), color: t.textSecondary),
             decoration: InputDecoration(
               fillColor: t.borderSubtle,
@@ -1011,7 +1017,7 @@ class _AppSettingsState extends State<AppSettings> {
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(4), borderSide: BorderSide.none),
               contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             ),
-            onSubmitted: onChanged,
+            onChanged: onChanged,
             onTapOutside: (_) => FocusScope.of(context).unfocus(),
           ),
         ),

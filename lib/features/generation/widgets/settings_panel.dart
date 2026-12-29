@@ -416,6 +416,7 @@ class _ExpandedSettingsContentState extends State<ExpandedSettingsContent> {
           value: AdvancedSettingsPanel.resolutionOptions(context).any((opt) => opt.width == state.width.toInt() && opt.height == state.height.toInt())
               ? "${state.width.toInt()}x${state.height.toInt()}"
               : null,
+          isExpanded: true,
           dropdownColor: t.surfaceHigh,
           hint: Text(
             "${state.width.toInt()}x${state.height.toInt()}${!AdvancedSettingsPanel.resolutionOptions(context).any((opt) => opt.width == state.width.toInt() && opt.height == state.height.toInt()) ? ' (${context.l.panelCustom.toUpperCase()})' : ''}",
@@ -599,6 +600,7 @@ class _ExpandedSettingsContentState extends State<ExpandedSettingsContent> {
         DropdownButtonFormField<String>(
           // ignore: deprecated_member_use
           value: state.sampler,
+          isExpanded: true,
           dropdownColor: t.surfaceHigh,
           style: TextStyle(color: t.textPrimary, fontSize: t.fontSize(11), letterSpacing: 1),
           decoration: InputDecoration(
@@ -635,6 +637,7 @@ class _ExpandedSettingsContentState extends State<ExpandedSettingsContent> {
           DropdownButtonFormField<String>(
             // ignore: deprecated_member_use
             value: value,
+            isExpanded: true,
             dropdownColor: t.surfaceHigh,
             style: TextStyle(color: t.textPrimary, fontSize: t.fontSize(11), letterSpacing: 1),
             decoration: InputDecoration(
@@ -765,14 +768,10 @@ class _ExpandedSettingsContentState extends State<ExpandedSettingsContent> {
             rescaleSlider,
           ],
           const SizedBox(height: 16),
-          Row(
-            children: [
-              if (varietyToggle != null) ...[
-                varietyToggle,
-                const SizedBox(width: 12),
-              ],
-              furryToggle,
-            ],
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            children: [?varietyToggle, furryToggle],
           ),
         ],
       );
@@ -1467,7 +1466,7 @@ class _ExpandedSettingsContentState extends State<ExpandedSettingsContent> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(label, style: TextStyle(fontSize: t.fontSize(mobile ? 12 : 9), fontWeight: FontWeight.bold, letterSpacing: 1, color: t.secondaryText)),
+            Flexible(child: Text(label, style: TextStyle(fontSize: t.fontSize(mobile ? 12 : 9), fontWeight: FontWeight.bold, letterSpacing: 1, color: t.secondaryText))),
             EditableSliderValue(
               value: value,
               softMin: min,

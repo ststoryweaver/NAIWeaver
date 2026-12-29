@@ -1,12 +1,14 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../../core/l10n/l10n_extensions.dart';
 import '../../../core/theme/theme_extensions.dart';
 import '../../../core/theme/vision_tokens.dart';
 import '../../../core/widgets/confirm_dialog.dart';
+import '../../../core/widgets/value_text_field.dart';
 import '../../../core/widgets/vision_slider.dart';
 import '../../../core/utils/app_snackbar.dart';
 import '../../../core/utils/save_result.dart';
@@ -753,7 +755,10 @@ class _TagPreviewSettingsPanelState extends State<_TagPreviewSettingsPanel> {
                     Text(l.tagLibSeed,
                         style: TextStyle(color: t.textDisabled, fontSize: t.fontSize(8))),
                     const SizedBox(height: 4),
-                    TextField(
+                    ValueTextField(
+                      value: _current.seed?.toString() ?? "",
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                       onChanged: (val) {
                         final s = int.tryParse(val);
                         if (s == null) {
@@ -762,8 +767,6 @@ class _TagPreviewSettingsPanelState extends State<_TagPreviewSettingsPanel> {
                           _update(_current.copyWith(seed: s));
                         }
                       },
-                      controller: TextEditingController(
-                          text: _current.seed?.toString() ?? ""),
                       style: TextStyle(color: t.textPrimary, fontSize: t.fontSize(11)),
                       decoration: InputDecoration(
                         hintText: l.tagLibRandom,
