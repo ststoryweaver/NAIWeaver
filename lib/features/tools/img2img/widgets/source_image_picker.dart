@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../../../core/l10n/l10n_extensions.dart';
 import '../../../../core/services/preferences_service.dart';
 import '../../../../core/theme/theme_extensions.dart';
+import '../../../../core/utils/fixed_settings_metadata.dart';
 import '../../../../core/utils/image_utils.dart';
 import '../../../../core/widgets/custom_resolution_dialog.dart';
 import '../../../gallery/providers/gallery_notifier.dart';
@@ -100,7 +101,7 @@ class SourceImagePicker extends StatelessWidget {
                         // style at gen time, which would double it.
                         prompt = (json['original_prompt'] as String?) ??
                             (json['prompt'] as String?);
-                        negativePrompt = json['uc'] as String?;
+                        negativePrompt = importedNegative(json, source: metadata['Source']);
                       }
                     }
                   }
@@ -165,7 +166,7 @@ class SourceImagePicker extends StatelessWidget {
                               // avoid double-applying the active style.
                               prompt = (json['original_prompt'] as String?) ??
                                   (json['prompt'] as String?);
-                              negativePrompt = json['uc'] as String?;
+                              negativePrompt = importedNegative(json, source: metadata['Source']);
                             }
                           }
                         }

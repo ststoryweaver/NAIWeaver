@@ -4,6 +4,7 @@ import 'package:archive/archive.dart';
 import 'package:flutter/foundation.dart';
 import '../../features/generation/models/nai_character.dart';
 import '../models/nai_model.dart';
+import '../utils/fixed_settings_metadata.dart';
 import 'nai_request_builder.dart';
 import 'paid_request.dart';
 
@@ -307,6 +308,16 @@ class NovelAIService {
           "undesired_content": effectiveNegativePrompt,
           "model": body['model'],
           ...parameters,
+          // The record above is what was sent. When the model replaced the
+          // user's negatives, note theirs too so an import can restore them.
+          if (model.bodyModelFor(action).caps.fixedSettings != null) ...{
+            unsentNegativeKey: sanitizePromptForNai(negativePrompt),
+            unsentCharacterNegativesKey: [
+              // Matched by position on import: only the characters sent.
+              for (final c in characters)
+                sanitizePromptForNai(c.uc),
+            ],
+          },
         };
 
         return GenerationResult(

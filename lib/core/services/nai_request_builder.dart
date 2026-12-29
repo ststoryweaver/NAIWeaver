@@ -26,6 +26,8 @@ String sanitizePromptForNai(String? prompt) =>
 ///   drop the Vibe Transfer / Director Reference arrays (not supported at
 ///   launch), send `params_version: 4`, raw 3-dp character centers, and emit
 ///   the alpha fields only when transparency is requested.
+/// * A model with fixed settings (V5 Full Medium) gets its own steps, sampler
+///   and negative whatever the caller passed; character negatives go out blank.
 ///
 /// No I/O, no Flutter — unit-testable.
 Map<String, dynamic> buildNaiGenerateBody({
@@ -80,8 +82,6 @@ Map<String, dynamic> buildNaiGenerateBody({
   String inputPrompt = sanitizePromptForNai(
       '${promptPrefix ?? ''}$prompt$alphaTag${promptSuffix ?? ''}');
 
-  final effectiveNegativePrompt = sanitizePromptForNai(negativePrompt);
-
   // Cap characters at what the model accepts.
   final effectiveCharacters = characters.length > caps.maxCharacters
       ? characters.sublist(0, caps.maxCharacters)
@@ -99,6 +99,12 @@ Map<String, dynamic> buildNaiGenerateBody({
       ),
     );
   }
+  // Styles, demo mode and the user's own negative all arrive in
+  // [negativePrompt], so a model with fixed settings drops every one of them.
+  final fixed = caps.fixedSettings;
+  final effectiveNegativePrompt = fixed != null
+      ? fixed.negativeFor(inputPrompt)
+      : sanitizePromptForNai(negativePrompt);
   final bool isMultiCharacter = effectiveCharacters.isNotEmpty;
 
   Map<String, dynamic> centerJson(NaiCoordinate c) => caps.freeformPosition
@@ -132,7 +138,8 @@ Map<String, dynamic> buildNaiGenerateBody({
   }
 
   // DDIM is silently remapped to Euler Ancestral on V4/V5 by NovelAI's UI.
-  final effectiveSampler = sampler == 'ddim' ? 'k_euler_ancestral' : sampler;
+  final effectiveSampler =
+      fixed?.sampler ?? (sampler == 'ddim' ? 'k_euler_ancestral' : sampler);
 
   final sendDirector = caps.characterReference &&
       (action != 'infill' || caps.characterReferenceInfill) &&
@@ -170,7 +177,7 @@ Map<String, dynamic> buildNaiGenerateBody({
     'height': height,
     'scale': scale,
     'sampler': effectiveSampler,
-    'steps': steps,
+    'steps': fixed?.steps ?? steps,
     'seed': seed,
     'n_samples': 1,
     // `caps.noiseSchedule` means "the user may pick one". When false (V5) the
@@ -221,7 +228,8 @@ Map<String, dynamic> buildNaiGenerateBody({
           final neg = c.toV4NegativePrompt();
           final caption = neg['char_caption'];
           if (caption is String) {
-            neg['char_caption'] = sanitizePromptForNai(caption);
+            neg['char_caption'] =
+                fixed != null ? '' : sanitizePromptForNai(caption);
           }
           neg['centers'] = [centerJson(c.center)];
           return neg;
@@ -237,6 +245,7 @@ Map<String, dynamic> buildNaiGenerateBody({
       'straight_alpha': true,
       'tag_hint_transparent_background': true,
     },
+    if (fixed != null) 'tag_hint_uc_preset': fixed.ucPresetHint,
     // img2img / inpainting parameters
     if (action != 'generate' && sourceImageBase64 != null)
       'image': sourceImageBase64,

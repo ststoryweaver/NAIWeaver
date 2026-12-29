@@ -3073,6 +3073,112 @@ class AppLocalizationsEn extends AppLocalizations {
   String get canvasLayerToggleVisibility => 'Toggle Visibility';
 
   @override
+  String opusUsageRegular(
+    String percent,
+    int images,
+    String perDay,
+    int imagesPerDay,
+  ) {
+    return 'Opus V5 allowance: $percent% (~$images images). Refills ~$perDay%/day (~$imagesPerDay images).';
+  }
+
+  @override
+  String opusUsagePurchased(String percent, int images) {
+    return 'Purchased extra: $percent% (~$images images). Used once the allowance is empty; does not refill.';
+  }
+
+  @override
+  String get opusUsageEmptyNote =>
+      'When empty, V5 renders cost Anlas; V4.5 stays free.';
+
+  @override
+  String get opusUsageBothEmptyNote =>
+      'When both are empty, V5 renders cost Anlas; V4.5 stays free.';
+
+  @override
+  String costV5Allowance(String percent, int images) {
+    return 'V5 ALLOWANCE · $percent (~$images LEFT)';
+  }
+
+  @override
+  String get modelHintV5 =>
+      'V5: Precise Reference · no Vibe Transfer yet · free positioning · 32 characters · alpha · counts against the Opus usage limit';
+
+  @override
+  String get modelHintV45 =>
+      'V4.5: Vibe Transfer + Character Reference · 5×5 grid · 6 characters · free on Opus';
+
+  @override
+  String get effortLabel => 'Effort';
+
+  @override
+  String get effortMedium => 'Medium';
+
+  @override
+  String get effortHigh => 'High';
+
+  @override
+  String get effortHighTooltip =>
+      'V5 Full as it has always been: your own steps, sampler and negatives';
+
+  @override
+  String get effortMediumTooltip =>
+      'A faster V5 Full. Steps, sampler and negative are fixed by NovelAI; your own come back on High';
+
+  @override
+  String get effortHighHint =>
+      'Medium uses about 42% less than High at 23 steps, by NovelAI\'s figures, with fixed steps, sampler and negative.';
+
+  @override
+  String get effortMediumHint =>
+      'Steps, sampler and negative are fixed by NovelAI. Scale is still yours, and everything else comes back on High.';
+
+  @override
+  String get effortRefsNotSent =>
+      'Precise References are kept but not sent on Medium. Set Effort to High to use them.';
+
+  @override
+  String effortLockedSetting(String value) {
+    return 'Fixed on Medium. High uses your $value.';
+  }
+
+  @override
+  String get effortRescaleOff => 'Off';
+
+  @override
+  String get effortNegativeNotSent =>
+      'Not sent on Medium: NovelAI uses its own Heavy list. Your negatives, including style and character ones, are kept for High. To avoid something now, add negative emphasis to the prompt, like -3::hat::';
+
+  @override
+  String get effortCharacterNegativeNotSent =>
+      'Not sent on Medium. Kept for High.';
+
+  @override
+  String effortDemoNotSent(String prefix) {
+    return 'Guest Mode: your safety negative ($prefix) is not sent on Medium.';
+  }
+
+  @override
+  String costV5AllowancePercent(String percent) {
+    return 'V5 ALLOWANCE · $percent';
+  }
+
+  @override
+  String opusUsageRegularPercent(String percent, String perDay) {
+    return 'Opus V5 allowance: $percent%. Refills ~$perDay%/day.';
+  }
+
+  @override
+  String opusUsagePurchasedPercent(String percent) {
+    return 'Purchased extra: $percent%. Used once the allowance is empty; does not refill.';
+  }
+
+  @override
+  String defaultsScaleTooltip(String scale) {
+    return 'Reset scale to NovelAI\'s default ($scale). Medium fixes steps and sampler.';
+  }
+
+  @override
   String get mainRefreshAnlas => 'Refresh Anlas';
 
   @override

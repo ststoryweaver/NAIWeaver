@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import '../../../core/utils/image_utils.dart';
+import '../../../core/utils/fixed_settings_metadata.dart';
 import '../../../core/services/styles.dart';
 import '../models/nai_character.dart';
 
@@ -188,6 +189,9 @@ class MetadataImportService {
     // NovelAI stores generation parameters in the 'Comment' field as JSON
     if (metadata.containsKey('Comment')) {
       settings = parseCommentJson(metadata['Comment']!);
+      if (settings != null) {
+        settings = withUserSettings(settings, source: metadata['Source']);
+      }
 
       if (settings != null) {
         // Check if style metadata was saved with this image

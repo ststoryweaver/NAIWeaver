@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../features/director_ref/providers/director_ref_notifier.dart';
 import '../../features/generation/providers/generation_notifier.dart';
+import '../l10n/l10n_extensions.dart';
 import '../models/nai_model.dart';
 
 /// Greys out (and blocks input to) a feature the active NovelAI model does
@@ -34,8 +35,13 @@ class ModelGate extends StatelessWidget {
     required this.child,
   });
 
-  static String reason(NaiModel model, String feature) =>
-      '$feature is not available on ${model.label} yet — kept, but not sent. '
+  /// Why [feature] is off. When only Medium effort is in the way, the fix is
+  /// High, not another model; Precise Reference is the one such feature.
+  static String reason(BuildContext context, NaiModel model, String feature,
+          bool Function(NaiCaps caps) capability) =>
+      capability(model.pickerModel.caps)
+          ? context.l.effortRefsNotSent
+          : '$feature is not available on ${model.pickerModel.label} yet — kept, but not sent. '
       'Switch to V4.5 to use it.';
 
   /// Capabilities of the active model, or V4.5's when no
@@ -75,7 +81,7 @@ class ModelGate extends StatelessWidget {
         vibeBlockedByDirector(context);
     if (!unsupported && !conflicted) return child;
     return Tooltip(
-      message: unsupported ? reason(model, feature) : vibeConflictReason,
+      message: unsupported ? reason(context, model, feature, capability) : vibeConflictReason,
       child: IgnorePointer(
         child: Opacity(opacity: 0.35, child: child),
       ),
@@ -128,7 +134,7 @@ class ModelGateBanner extends StatelessWidget {
             Expanded(
               child: Text(
                 unsupported
-                    ? ModelGate.reason(model, feature)
+                    ? ModelGate.reason(context, model, feature, capability)
                     : ModelGate.vibeConflictReason,
                 style: TextStyle(fontSize: 11, color: color, letterSpacing: 0.3),
               ),

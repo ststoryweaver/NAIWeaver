@@ -11,6 +11,7 @@ import '../../../../core/widgets/vision_slider.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../../../gallery/providers/gallery_notifier.dart';
 import '../../../generation/providers/generation_notifier.dart';
+import '../../../generation/widgets/effort_controls.dart';
 import '../providers/enhance_notifier.dart';
 
 class EnhanceEditor extends StatefulWidget {
@@ -495,6 +496,8 @@ class _EnhanceEditorState extends State<EnhanceEditor> {
               ),
             ),
           ),
+          const NegativeNotSentNote(),
+          const DemoNegativeNotSentNote(),
           const SizedBox(height: 16),
 
           // Resolution scale
@@ -563,7 +566,7 @@ class _EnhanceEditorState extends State<EnhanceEditor> {
                 ? '${notifier.sourceWidth}x${notifier.sourceHeight} → $approx${outW}x$outH'
                 : '${notifier.sourceWidth}x${notifier.sourceHeight}';
             final sub = context.watch<GenerationNotifier>().state.subscription;
-            final cost = sub == null ? null : notifier.estimateCost(isOpus: sub.isOpus);
+            final cost = notifier.estimateCostFor(sub);
             final costText = cost == null || cost.isZeroCost ? '' : '   ${l.enhanceEstimatedCost(cost.totalAnlas)}';
             return Text(
               '$dims$costText',

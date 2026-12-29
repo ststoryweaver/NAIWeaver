@@ -19,6 +19,7 @@ import '../../../generation/widgets/nai_grid_selector.dart';
 import '../../../generation/widgets/action_interaction_sheet.dart';
 import '../../../generation/models/nai_character.dart';
 import '../../../generation/providers/generation_notifier.dart';
+import '../../../generation/widgets/effort_controls.dart';
 import '../../../generation/widgets/settings_panel.dart';
 import '../../../../core/widgets/custom_resolution_dialog.dart';
 import '../../../../core/services/tag_service.dart';
@@ -848,6 +849,7 @@ class _DirectorViewState extends State<DirectorView> {
                       },
                       tagService: generationNotifier.tagService,
                     ),
+                    const NegativeNotSentNote(forCharacter: true),
                   ],
                 ),
               ),
@@ -1087,6 +1089,8 @@ class _DirectorViewState extends State<DirectorView> {
   }
 
   Widget _buildBeatSettings(CascadeBeat beat, CascadeNotifier notifier) {
+    final model = context.watch<GenerationNotifier>().state.model;
+    final fixed = model.caps.fixedSettings;
     final resValue = '${beat.width}x${beat.height}';
     final resOptions = AdvancedSettingsPanel.resolutionOptions(context);
     final knownRes = resOptions.any((opt) => opt.value == resValue);
@@ -1124,13 +1128,27 @@ class _DirectorViewState extends State<DirectorView> {
           },
         ),
         const SizedBox(height: 12),
+        if (fixed != null) ...[
+          _lockedBeatSetting(l.cascadeSampler, fixed.sampler, beat.sampler),
+          const SizedBox(height: 12),
+          _lockedBeatSetting(l.cascadeSteps, '${fixed.steps}', '${beat.steps}'),
+          const SizedBox(height: 12),
+          _buildCompactValueAdjuster(
+            label: l.cascadeScale,
+            value: beat.scale,
+            min: 1.0,
+            max: 30.0,
+            onChanged: (val) =>
+                notifier.updateActiveBeat(beat.copyWith(scale: val)),
+          ),
+        ] else
         Row(
           children: [
             Expanded(
               child: _buildCompactDropdown(
                 label: l.cascadeSampler,
                 value: beat.sampler,
-                items: context.watch<GenerationNotifier>().state.model.samplers,
+                items: model.samplers,
                 onChanged: (val) =>
                     notifier.updateActiveBeat(beat.copyWith(sampler: val)),
               ),
@@ -1160,6 +1178,25 @@ class _DirectorViewState extends State<DirectorView> {
             ),
           ],
         ),
+      ],
+    );
+  }
+
+  Widget _lockedBeatSetting(String label, String value, String userValue) {
+    final t = context.t;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            color: t.textDisabled,
+            fontSize: t.fontSize(8),
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 4),
+        LockedSetting(value: value, userValue: userValue),
       ],
     );
   }

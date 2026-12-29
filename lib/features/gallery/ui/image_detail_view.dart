@@ -15,6 +15,7 @@ import '../../../core/services/saf_export_service.dart';
 import '../../../core/theme/theme_extensions.dart';
 import '../../../core/widgets/confirm_dialog.dart';
 import '../../../core/utils/app_snackbar.dart';
+import '../../../core/utils/fixed_settings_metadata.dart';
 import '../../../core/utils/image_utils.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../core/utils/timestamp_utils.dart';
@@ -1094,7 +1095,7 @@ class _ImageDetailViewState extends State<ImageDetailView>
                                             // to 'prompt'.
                                             prompt = (json['original_prompt'] as String?) ??
                                                 (json['prompt'] as String?);
-                                            negativePrompt = json['uc'] as String?;
+                                            negativePrompt = importedNegative(json, source: metadata['Source']);
                                           }
                                         }
                                       }

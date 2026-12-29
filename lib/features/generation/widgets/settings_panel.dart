@@ -24,6 +24,8 @@ import '../../director_ref/providers/director_ref_notifier.dart';
 import '../../gallery/providers/gallery_notifier.dart';
 import '../../vibe_transfer/providers/vibe_transfer_notifier.dart';
 import '../providers/generation_notifier.dart';
+import 'anlas_chip.dart';
+import 'effort_controls.dart';
 import 'inline_character_editor.dart';
 
 class ResolutionOption {
@@ -541,8 +543,26 @@ class _ExpandedSettingsContentState extends State<ExpandedSettingsContent> {
     );
   }
 
+  /// A labelled [LockedSetting], for what the active model fixes.
+  Widget _lockedField(String label, String value, String userValue, TextStyle labelStyle) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: labelStyle),
+          const SizedBox(height: 8),
+          LockedSetting(value: value, userValue: userValue),
+        ],
+      );
+
   Widget _buildStepsScale(GenerationNotifier notifier, GenerationState state, bool mobile, VisionTokens t, {bool compact = false}) {
-    Widget stepsSlider = _buildCompactSlider(context, context.l.panelSteps.toUpperCase(), state.steps, 1, 50, 1, (v) => notifier.updateSettings(steps: v), t, warnAbove: 28);
+    final fixed = state.model.caps.fixedSettings;
+    Widget stepsSlider = fixed != null
+        ? _lockedField(
+            context.l.panelSteps.toUpperCase(),
+            '${fixed.steps}',
+            '${state.steps.toInt()}',
+            TextStyle(fontSize: t.fontSize(mobile ? 12 : 9), fontWeight: FontWeight.bold, letterSpacing: 1, color: t.secondaryText),
+          )
+        : _buildCompactSlider(context, context.l.panelSteps.toUpperCase(), state.steps, 1, 50, 1, (v) => notifier.updateSettings(steps: v), t, warnAbove: 28);
     Widget scaleSlider = _buildCompactSlider(context, context.l.panelScale.toUpperCase(), state.scale, 1.0, 30.0, 0.5, (v) => notifier.updateSettings(scale: v), t, hardMax: 100.0, warnAbove: 30);
 
     if (mobile || compact) {
@@ -567,7 +587,11 @@ class _ExpandedSettingsContentState extends State<ExpandedSettingsContent> {
   Widget _buildSamplerPost(GenerationNotifier notifier, GenerationState state, bool mobile, VisionTokens t, {bool compact = false}) {
     final labelStyle = TextStyle(fontWeight: FontWeight.w900, fontSize: t.fontSize(mobile ? 12 : 9), letterSpacing: 2, color: t.secondaryText);
 
-    Widget samplerField = Column(
+    final fixed = state.model.caps.fixedSettings;
+
+    Widget samplerField = fixed != null
+        ? _lockedField(context.l.panelSampler.toUpperCase(), fixed.sampler.toUpperCase(), state.sampler.toUpperCase(), labelStyle)
+        : Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(context.l.panelSampler.toUpperCase(), style: labelStyle),
@@ -642,6 +666,13 @@ class _ExpandedSettingsContentState extends State<ExpandedSettingsContent> {
         0.02,
         (v) => notifier.updateSettings(cfgRescale: v),
         t,
+      );
+    } else if (fixed != null) {
+      rescaleSlider = _lockedField(
+        'GUIDANCE RESCALE',
+        context.l.effortRescaleOff.toUpperCase(),
+        state.cfgRescale.toStringAsFixed(2),
+        labelStyle,
       );
     }
 
@@ -799,9 +830,17 @@ class _ExpandedSettingsContentState extends State<ExpandedSettingsContent> {
         costLabel = 'FREE ON OPUS';
         costColor = const Color(0xFF4CAF50);
       case NaiCostKind.allowance:
-        costLabel = usage != null
-            ? 'V5 ALLOWANCE · ${usage.remainingPercent.toStringAsFixed(0)}% (~${usage.imagesLeft} LEFT)'
-            : 'USES V5 ALLOWANCE';
+        if (usage != null) {
+          final percent = usage.hasPurchased
+              ? '${usage.remainingPercent.toStringAsFixed(0)}% +${usage.purchasedLabel}%'
+              : '${usage.remainingPercent.toStringAsFixed(0)}%';
+          // NovelAI's images-per-percent figure is for High only.
+          costLabel = model.isMediumEffort
+              ? context.l.costV5AllowancePercent(percent)
+              : context.l.costV5Allowance(percent, usage.totalImagesLeft);
+        } else {
+          costLabel = 'USES V5 ALLOWANCE';
+        }
         costColor = usage != null && usage.isLow ? const Color(0xFFFF9800) : t.accent;
       case NaiCostKind.anlas:
         costLabel = 'COSTS ANLAS';
@@ -810,13 +849,16 @@ class _ExpandedSettingsContentState extends State<ExpandedSettingsContent> {
         costLabel = null;
     }
 
+    String capsHint(NaiModel m) => m.isV5 ? context.l.modelHintV5 : context.l.modelHintV45;
+
     Widget modelChip(NaiModel m) {
-      final selected = m == model;
+      final selected = m == model.pickerModel;
       final color = m.isV5 ? t.accent : const Color(0xFF4CAF50);
       return Tooltip(
-        message: '${m.capsHint}\n${context.l.modelStepsRemembered}',
+        message: '${capsHint(m)}\n${context.l.modelStepsRemembered}',
         child: InkWell(
-          onTap: () => notifier.updateSettings(model: m),
+          // Tapping V5 Full while it is on Medium must not reset the effort.
+          onTap: selected ? null : () => notifier.updateSettings(model: m),
           borderRadius: BorderRadius.circular(4),
           child: Container(
             padding: EdgeInsets.symmetric(horizontal: mobile ? 12 : 10, vertical: mobile ? 8 : 6),
@@ -880,7 +922,10 @@ class _ExpandedSettingsContentState extends State<ExpandedSettingsContent> {
       );
     }
 
-    final defaultsTip = "Reset steps / scale / sampler to NovelAI's defaults for "
+    final activeRefs = context.watch<DirectorRefNotifier?>()?.hasActiveFor(NaiCaps.v5) ?? false;
+    final defaultsTip = caps.fixedSettings != null
+        ? context.l.defaultsScaleTooltip(model.defaults.scale.toStringAsFixed(1))
+        : "Reset steps / scale / sampler to NovelAI's defaults for "
         "${model.label} (${model.defaults.steps} steps, scale ${model.defaults.scale.toStringAsFixed(1)})";
 
     return Column(
@@ -914,11 +959,11 @@ class _ExpandedSettingsContentState extends State<ExpandedSettingsContent> {
         Wrap(
           spacing: 8,
           runSpacing: 8,
-          children: NaiModel.values.map(modelChip).toList(),
+          children: NaiModel.pickable.map(modelChip).toList(),
         ),
         const SizedBox(height: 8),
         Text(
-          model.capsHint,
+          capsHint(model),
           style: TextStyle(
             fontSize: t.fontSize(mobile ? 9 : 8),
             color: t.textMinimal,
@@ -926,6 +971,17 @@ class _ExpandedSettingsContentState extends State<ExpandedSettingsContent> {
             fontStyle: FontStyle.italic,
           ),
         ),
+        if (model.hasEffort) ...[
+          const SizedBox(height: 12),
+          EffortSelector(
+            model: model,
+            onChanged: (m) => notifier.updateSettings(model: m),
+          ),
+          EffortNote(model.isMediumEffort ? context.l.effortMediumHint : context.l.effortHighHint),
+          if (model.isMediumEffort && !caps.characterReference)
+            EffortNote(context.l.effortRefsNotSent, warning: activeRefs),
+          DemoNegativeNotSentNote(prefix: context.read<PreferencesService>().demoNegativePrefix),
+        ],
         if (caps.transparency || costLabel != null) ...[
           const SizedBox(height: 12),
           Wrap(
@@ -945,9 +1001,7 @@ class _ExpandedSettingsContentState extends State<ExpandedSettingsContent> {
               if (costLabel != null)
                 Tooltip(
                   message: usage != null
-                      ? 'Opus V5 allowance: ${usage.remainingPercent.toStringAsFixed(1)}% left (~${usage.imagesLeft} images), '
-                          'refills ~${usage.percentPerDay.toStringAsFixed(1)}%/day (~${usage.imagesPerDay} images). '
-                          'When empty, V5 renders cost Anlas; V4.5 stays free.'
+                      ? opusUsageTooltip(context.l, usage, countImages: !model.isMediumEffort)
                       : 'Free on Opus: one image, no base image, up to 1024x1024, up to 28 steps. '
                           'V5 draws from the Opus usage limit; V4.5 is unlimited.',
                   child: Container(
@@ -968,13 +1022,15 @@ class _ExpandedSettingsContentState extends State<ExpandedSettingsContent> {
                           color: costColor,
                         ),
                         const SizedBox(width: 6),
-                        Text(
-                          costLabel,
-                          style: TextStyle(
-                            color: costColor,
-                            fontSize: t.fontSize(mobile ? 9 : 8),
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 1.2,
+                        Flexible(
+                          child: Text(
+                            costLabel,
+                            style: TextStyle(
+                              color: costColor,
+                              fontSize: t.fontSize(mobile ? 9 : 8),
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 1.2,
+                            ),
                           ),
                         ),
                       ],
@@ -1189,6 +1245,8 @@ class _ExpandedSettingsContentState extends State<ExpandedSettingsContent> {
             ),
           ),
         ),
+        const NegativeNotSentNote(),
+        DemoNegativeNotSentNote(prefix: context.read<PreferencesService>().demoNegativePrefix),
         if (_negativeSuggestions.isNotEmpty)
           TagSuggestionOverlay(
             suggestions: _negativeSuggestions,

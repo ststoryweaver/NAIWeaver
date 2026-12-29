@@ -144,6 +144,50 @@ void main() {
       expect(u.isEmpty, isFalse);
     });
 
+    test('purchased usage: labels, low and empty follow the NovelAI site', () {
+      NaiUsage u(num percent, {bool negative = false, Object? purchased}) =>
+          NaiUsage.fromJson({
+            'percent': percent,
+            'isNegative': negative,
+            'timeUntilNextPercent': 7888,
+            'purchasedPercent': purchased,
+          })!;
+
+      final missing = NaiUsage.fromJson({'percent': 0})!;
+      expect(missing.purchasedPercent, 0);
+      expect(missing.hasPurchased, isFalse);
+      expect(missing.isLow, isTrue);
+      expect(missing.isEmpty, isTrue);
+      for (final odd in [null, -20, 'x']) {
+        expect(u(0, purchased: odd).purchasedPercent, 0);
+      }
+
+      for (final boosted in [
+        u(0, purchased: 50),
+        u(12, negative: true, purchased: 50),
+      ]) {
+        expect(boosted.remainingPercent, 0);
+        expect(boosted.purchasedLabel, '50');
+        expect(boosted.imagesLeft, 0);
+        expect(boosted.purchasedImagesLeft, (17.3 * 50).round());
+        expect(boosted.totalImagesLeft, (17.3 * 50).round());
+        expect(boosted.isLow, isFalse);
+        expect(boosted.isEmpty, isFalse);
+      }
+
+      final full = u(100, purchased: 400);
+      expect(full.remainingPercent, 100);
+      expect(full.purchasedLabel, '400');
+      expect(full.totalImagesLeft, (17.3 * 500).round());
+      expect(full.isLow, isFalse);
+
+      // The last of the extra: low, but still usable and not shown as 0.
+      final dregs = u(0, purchased: 0.4);
+      expect(dregs.isLow, isTrue);
+      expect(dregs.isEmpty, isFalse);
+      expect(dregs.purchasedLabel, '<1');
+    });
+
     test('fromJson tolerates missing/odd fields', () {
       expect(NaiUsage.fromJson(null), isNull);
       expect(NaiUsage.fromJson({'isNegative': true}), isNull);
@@ -210,6 +254,26 @@ void main() {
     test('V5 on Opus uses the allowance, costs Anlas when empty', () {
       expect(k(NaiModel.v5Full, opusFull), NaiCostKind.allowance);
       expect(k(NaiModel.v5Full, opusEmpty), NaiCostKind.anlas);
+    });
+
+    test('V5 with purchased usage does not cost Anlas until both are gone', () {
+      NaiCostKind v5(Map<String, dynamic> usage) => k(
+          NaiModel.v5Full,
+          NaiSubscription(
+              tier: 3,
+              active: true,
+              anlas: 0,
+              usage: NaiUsage.fromJson(usage)));
+      expect(v5({'percent': 0}), NaiCostKind.anlas);
+      expect(v5({'percent': 0, 'purchasedPercent': 0}), NaiCostKind.anlas);
+      expect(v5({'percent': 0, 'purchasedPercent': 50}), NaiCostKind.allowance);
+      expect(
+          v5({'percent': 12, 'isNegative': true, 'purchasedPercent': 50}),
+          NaiCostKind.allowance);
+      expect(
+          v5({'percent': 12, 'isNegative': true}), NaiCostKind.anlas);
+      expect(
+          v5({'percent': 100, 'purchasedPercent': 400}), NaiCostKind.allowance);
     });
 
     test('free rule: size and steps (an input image does not matter)', () {

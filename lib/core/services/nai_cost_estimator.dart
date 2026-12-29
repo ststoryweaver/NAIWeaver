@@ -37,6 +37,20 @@ const int _preciseReferenceAnlas = 5;
 const int _extraVibeAnlas = 2;
 const int _freeVibeReferences = 4;
 
+/// Medium effort pricing, read from the cost function in NovelAI's site bundle
+/// on 2026-12-29 and not yet checked against a real charge: the price of a
+/// 23-step image divided by 1.75, without the usual round-up before V5's 1.5
+/// surcharge. Two community clients use an older reading (14 steps with the
+/// step part divided by 1.06521739), which comes out about 2 Anlas higher at
+/// 832x1216.
+const int _mediumPricedSteps = 23;
+const double _mediumDivisor = 1.75;
+
+/// NovelAI's site multiplies the price of every V5 model (Full, Medium and
+/// Curated) by this, after rounding the base price up (Medium is not rounded)
+/// and before applying the img2img strength.
+const double _v5Surcharge = 1.5;
+
 /// Breakdown of an estimated Anlas charge for one request (possibly a batch).
 class NaiImageCostEstimate {
   final int totalAnlas;
@@ -87,6 +101,9 @@ bool isOpusFreeBaseImage({
 /// scales with it). [isOpus] enables the free-base-image rule.
 /// [upscaledEnhance] (Enhance "Max") is always charged: four live Opus runs
 /// on 2026-09-09 were billed in Anlas (see [naiMaxEnhanceCostFactor]).
+/// [isV5] adds the V5 surcharge, except to Max, whose factor already holds it.
+/// [mediumEffort] prices V5 Full Medium (surcharge included); [steps] is then
+/// only used for the free-on-Opus rule.
 NaiImageCostEstimate estimateNaiImageCost({
   required int width,
   required int height,
@@ -96,6 +113,8 @@ NaiImageCostEstimate estimateNaiImageCost({
   required bool isOpus,
   int serialImages = 1,
   bool upscaledEnhance = false,
+  bool isV5 = false,
+  bool mediumEffort = false,
   double strengthFactor = 1.0,
   int directorReferenceCount = 0,
   int vibeReferenceCount = 0,
@@ -103,9 +122,15 @@ NaiImageCostEstimate estimateNaiImageCost({
   final imageCount = math.max(1, serialImages);
   final area = math.max(1, width) * math.max(1, height);
   final multiplier = smeaDyn ? 1.4 : (smea ? 1.2 : 1.0);
+  final pricedSteps = mediumEffort ? _mediumPricedSteps : steps;
   final rawBase =
-      (_areaCoefficient * area) + (_stepAreaCoefficient * area * steps);
-  final weightedBase = rawBase.ceil() * multiplier;
+      (_areaCoefficient * area) + (_stepAreaCoefficient * area * pricedSteps);
+  // Max's factor was fit to V5 renders, so it already holds the surcharge.
+  final surcharge =
+      (isV5 || mediumEffort) && !upscaledEnhance ? _v5Surcharge : 1.0;
+  final weightedBase = mediumEffort
+      ? rawBase / _mediumDivisor * surcharge
+      : rawBase.ceil() * multiplier * surcharge;
   final perImageBase = math.max((weightedBase * strengthFactor).ceil(), 2);
   final opusBaseDiscountApplied = isOpus &&
       !upscaledEnhance &&

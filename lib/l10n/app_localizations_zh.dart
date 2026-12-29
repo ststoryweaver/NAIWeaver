@@ -3009,6 +3009,107 @@ class AppLocalizationsZh extends AppLocalizations {
   String get canvasLayerToggleVisibility => '切换可见性';
 
   @override
+  String opusUsageRegular(
+    String percent,
+    int images,
+    String perDay,
+    int imagesPerDay,
+  ) {
+    return 'Opus V5 额度：$percent%（约 $images 张）。每天恢复约 $perDay%（约 $imagesPerDay 张）。';
+  }
+
+  @override
+  String opusUsagePurchased(String percent, int images) {
+    return '已购买的额外额度：$percent%（约 $images 张）。常规额度用完后才会使用，且不会恢复。';
+  }
+
+  @override
+  String get opusUsageEmptyNote => '用完后，V5 生成将消耗 Anlas；V4.5 仍然免费。';
+
+  @override
+  String get opusUsageBothEmptyNote => '两者都用完后，V5 生成将消耗 Anlas；V4.5 仍然免费。';
+
+  @override
+  String costV5Allowance(String percent, int images) {
+    return 'V5 额度 · $percent（约剩 $images 张）';
+  }
+
+  @override
+  String get modelHintV5 =>
+      'V5：支持精准参考 · 暂不支持 Vibe Transfer · 自由定位 · 32 个角色 · 透明通道 · 计入 Opus 使用额度';
+
+  @override
+  String get modelHintV45 =>
+      'V4.5：Vibe Transfer + 角色参考 · 5×5 网格 · 6 个角色 · Opus 免费';
+
+  @override
+  String get effortLabel => '强度';
+
+  @override
+  String get effortMedium => 'Medium';
+
+  @override
+  String get effortHigh => 'High';
+
+  @override
+  String get effortHighTooltip => '一直以来的 V5 Full：使用你自己的步数、采样器和负向提示词';
+
+  @override
+  String get effortMediumTooltip =>
+      '更快的 V5 Full。步数、采样器和负向提示词由 NovelAI 固定；切回 High 后恢复你的设置';
+
+  @override
+  String get effortHighHint =>
+      '据 NovelAI 称，Medium 的消耗比 23 步的 High 少约 42%，但步数、采样器和负向提示词是固定的。';
+
+  @override
+  String get effortMediumHint =>
+      '步数、采样器和负向提示词由 NovelAI 固定。缩放仍可调整，其余设置切回 High 后恢复。';
+
+  @override
+  String get effortRefsNotSent => '精准参考会保留，但在 Medium 下不会发送。要使用它们，请将强度设为 High。';
+
+  @override
+  String effortLockedSetting(String value) {
+    return 'Medium 下固定。High 使用你的 $value。';
+  }
+
+  @override
+  String get effortRescaleOff => '关闭';
+
+  @override
+  String get effortNegativeNotSent =>
+      'Medium 下不会发送，改用 NovelAI 自带的 Heavy 列表。你的负向提示词（包括风格和角色的）会为 High 保留。现在想避免某样东西，可在提示词中使用负向强调，例如 -3::hat::';
+
+  @override
+  String get effortCharacterNegativeNotSent => 'Medium 下不会发送，会为 High 保留。';
+
+  @override
+  String effortDemoNotSent(String prefix) {
+    return '访客模式：你的安全负向提示词（$prefix）在 Medium 下不会发送。';
+  }
+
+  @override
+  String costV5AllowancePercent(String percent) {
+    return 'V5 额度 · $percent';
+  }
+
+  @override
+  String opusUsageRegularPercent(String percent, String perDay) {
+    return 'Opus V5 额度：$percent%。每天恢复约 $perDay%。';
+  }
+
+  @override
+  String opusUsagePurchasedPercent(String percent) {
+    return '已购买的额外额度：$percent%。常规额度用完后才会使用，且不会恢复。';
+  }
+
+  @override
+  String defaultsScaleTooltip(String scale) {
+    return '将缩放重置为 NovelAI 的默认值（$scale）。步数和采样器在 Medium 下固定。';
+  }
+
+  @override
   String get mainRefreshAnlas => '刷新资源';
 
   @override

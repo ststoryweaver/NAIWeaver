@@ -3019,6 +3019,109 @@ class AppLocalizationsJa extends AppLocalizations {
   String get canvasLayerToggleVisibility => '表示切り替え';
 
   @override
+  String opusUsageRegular(
+    String percent,
+    int images,
+    String perDay,
+    int imagesPerDay,
+  ) {
+    return 'Opus V5の使用枠: $percent%（約$images枚）。1日あたり約$perDay%（約$imagesPerDay枚）回復します。';
+  }
+
+  @override
+  String opusUsagePurchased(String percent, int images) {
+    return '購入した追加枠: $percent%（約$images枚）。通常の使用枠がなくなると使われ、回復しません。';
+  }
+
+  @override
+  String get opusUsageEmptyNote => '使い切るとV5の生成にはAnlasが必要です。V4.5は無料のままです。';
+
+  @override
+  String get opusUsageBothEmptyNote =>
+      '両方を使い切るとV5の生成にはAnlasが必要です。V4.5は無料のままです。';
+
+  @override
+  String costV5Allowance(String percent, int images) {
+    return 'V5使用枠 · $percent（残り約$images枚）';
+  }
+
+  @override
+  String get modelHintV5 =>
+      'V5: プリサイスリファレンス対応 · Vibe Transferは未対応 · 自由配置 · キャラクター32人 · アルファ · Opusの使用枠を消費';
+
+  @override
+  String get modelHintV45 =>
+      'V4.5: Vibe Transfer + キャラクターリファレンス · 5×5グリッド · キャラクター6人 · Opusなら無料';
+
+  @override
+  String get effortLabel => 'エフォート';
+
+  @override
+  String get effortMedium => 'Medium';
+
+  @override
+  String get effortHigh => 'High';
+
+  @override
+  String get effortHighTooltip => '従来どおりのV5 Full。ステップ数、サンプラー、ネガティブは自分の設定を使います';
+
+  @override
+  String get effortMediumTooltip =>
+      'より速いV5 Full。ステップ数、サンプラー、ネガティブはNovelAIが固定します。Highに戻すと自分の設定に戻ります';
+
+  @override
+  String get effortHighHint =>
+      'NovelAIによると、Mediumの消費は23ステップのHighより約42%少なくなります。ステップ数、サンプラー、ネガティブは固定です。';
+
+  @override
+  String get effortMediumHint =>
+      'ステップ数、サンプラー、ネガティブはNovelAIが固定します。スケールは変更でき、ほかの設定はHighに戻すと元に戻ります。';
+
+  @override
+  String get effortRefsNotSent =>
+      'プリサイスリファレンスは保持されますが、Mediumでは送信されません。使うにはエフォートをHighにしてください。';
+
+  @override
+  String effortLockedSetting(String value) {
+    return 'Mediumでは固定です。Highでは$valueを使います。';
+  }
+
+  @override
+  String get effortRescaleOff => 'オフ';
+
+  @override
+  String get effortNegativeNotSent =>
+      'Mediumでは送信されません。代わりにNovelAIのHeavyリストが使われます。スタイルやキャラクターの分も含め、ネガティブはHigh用に保持されます。避けたいものはプロンプトに負の強調で書いてください（例: -3::hat::）';
+
+  @override
+  String get effortCharacterNegativeNotSent => 'Mediumでは送信されません。High用に保持されます。';
+
+  @override
+  String effortDemoNotSent(String prefix) {
+    return 'ゲストモード: 安全用のネガティブ（$prefix）はMediumでは送信されません。';
+  }
+
+  @override
+  String costV5AllowancePercent(String percent) {
+    return 'V5使用枠 · $percent';
+  }
+
+  @override
+  String opusUsageRegularPercent(String percent, String perDay) {
+    return 'Opus V5の使用枠: $percent%。1日あたり約$perDay%回復します。';
+  }
+
+  @override
+  String opusUsagePurchasedPercent(String percent) {
+    return '購入した追加枠: $percent%。通常の使用枠がなくなると使われ、回復しません。';
+  }
+
+  @override
+  String defaultsScaleTooltip(String scale) {
+    return 'スケールをNovelAIの既定値（$scale）に戻します。ステップ数とサンプラーはMediumで固定です。';
+  }
+
+  @override
   String get mainRefreshAnlas => 'Anlasを更新';
 
   @override

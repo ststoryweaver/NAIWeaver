@@ -775,13 +775,16 @@ class GenerationNotifier extends ChangeNotifier {
 
   /// "Reset to model defaults": NovelAI's own steps / scale / sampler for the
   /// active model (V5: 23 / 7.0, V4.5: 23 / 5.0). Never applied implicitly on
-  /// a model switch — a user's tuned values are theirs.
+  /// a model switch — a user's tuned values are theirs. On a model with fixed
+  /// steps and sampler only the scale is reset: the user's own are not shown
+  /// there, so they must not change unseen.
   void applyModelDefaults() {
     final d = _state.model.defaults;
+    final fixed = _state.model.caps.fixedSettings != null;
     _state = _state.copyWith(
-      steps: d.steps.toDouble(),
+      steps: fixed ? null : d.steps.toDouble(),
       scale: d.scale,
-      sampler: d.sampler,
+      sampler: fixed ? null : d.sampler,
     );
     _render.rememberEdit(_state.model.family, _currentRender);
     _persistModelMemory();
@@ -1591,7 +1594,11 @@ class GenerationNotifier extends ChangeNotifier {
         selection: TextSelection.collapsed(offset: result.prompt.length),
       );
     }
-    if (categories.contains(ImportCategory.negativePrompt)) {
+    // A Medium image that does not record the user's own negative has none to
+    // offer: keep what is in the box.
+    if (categories.contains(ImportCategory.negativePrompt) &&
+        !(result.negativePrompt.isEmpty &&
+            NaiModel.tryParse(result.model)?.caps.fixedSettings != null)) {
       negativePromptController.value = TextEditingValue(
         text: result.negativePrompt,
         selection: TextSelection.collapsed(offset: result.negativePrompt.length),

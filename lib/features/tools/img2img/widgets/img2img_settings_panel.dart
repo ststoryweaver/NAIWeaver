@@ -7,6 +7,7 @@ import '../../../../core/theme/vision_tokens.dart';
 import '../../../../core/widgets/custom_resolution_dialog.dart';
 import '../../../../core/widgets/vision_slider.dart';
 import '../../../generation/widgets/character_shelf.dart';
+import '../../../generation/widgets/effort_controls.dart';
 import '../../../generation/widgets/settings_panel.dart';
 import '../models/img2img_session.dart';
 import '../providers/img2img_notifier.dart';
@@ -79,6 +80,8 @@ class _Img2ImgSettingsPanelState extends State<Img2ImgSettingsPanel> {
               style: TextStyle(fontSize: t.fontSize(12), color: t.textPrimary),
               decoration: _inputDecoration(l.img2imgNegativeHint, t),
             ),
+            const NegativeNotSentNote(),
+            const DemoNegativeNotSentNote(),
             const SizedBox(height: 12),
 
             // Characters. These are the main page's characters (plus their

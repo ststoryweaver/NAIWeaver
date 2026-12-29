@@ -138,7 +138,9 @@ class EnhanceNotifier extends ChangeNotifier {
     return estimateNaiImageCost(
       width: w,
       height: h,
-      steps: enhanceSteps,
+      steps: _model.caps.fixedSettings?.steps ?? enhanceSteps,
+      isV5: _model.isV5,
+      mediumEffort: _model.isMediumEffort,
       smea: false,
       smeaDyn: false,
       isOpus: isOpus,
@@ -147,6 +149,22 @@ class EnhanceNotifier extends ChangeNotifier {
           ? _config.strength * naiMaxEnhanceCostFactor
           : _config.strength,
     );
+  }
+
+  /// [estimateCost] on the account of [subscription], or null while that is
+  /// not known. Whether the image is free on Opus follows [estimateCostKind],
+  /// like the main screen's badge: on V5 it stops once the usage is gone.
+  NaiImageCostEstimate? estimateCostFor(NaiSubscription? subscription) {
+    if (subscription == null) return null;
+    final (w, h) = predictedOutputSize;
+    final kind = estimateCostKind(
+      model: _model,
+      width: w,
+      height: h,
+      steps: enhanceSteps,
+      subscription: subscription,
+    );
+    return estimateCost(isOpus: kind != NaiCostKind.anlas);
   }
 
   /// Wires a live view of the main editor's session render settings

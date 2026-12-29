@@ -5702,6 +5702,155 @@ abstract class AppLocalizations {
   /// **'Toggle Visibility'**
   String get canvasLayerToggleVisibility;
 
+  /// No description provided for @opusUsageRegular.
+  ///
+  /// In en, this message translates to:
+  /// **'Opus V5 allowance: {percent}% (~{images} images). Refills ~{perDay}%/day (~{imagesPerDay} images).'**
+  String opusUsageRegular(
+    String percent,
+    int images,
+    String perDay,
+    int imagesPerDay,
+  );
+
+  /// No description provided for @opusUsagePurchased.
+  ///
+  /// In en, this message translates to:
+  /// **'Purchased extra: {percent}% (~{images} images). Used once the allowance is empty; does not refill.'**
+  String opusUsagePurchased(String percent, int images);
+
+  /// No description provided for @opusUsageEmptyNote.
+  ///
+  /// In en, this message translates to:
+  /// **'When empty, V5 renders cost Anlas; V4.5 stays free.'**
+  String get opusUsageEmptyNote;
+
+  /// No description provided for @opusUsageBothEmptyNote.
+  ///
+  /// In en, this message translates to:
+  /// **'When both are empty, V5 renders cost Anlas; V4.5 stays free.'**
+  String get opusUsageBothEmptyNote;
+
+  /// No description provided for @costV5Allowance.
+  ///
+  /// In en, this message translates to:
+  /// **'V5 ALLOWANCE · {percent} (~{images} LEFT)'**
+  String costV5Allowance(String percent, int images);
+
+  /// No description provided for @modelHintV5.
+  ///
+  /// In en, this message translates to:
+  /// **'V5: Precise Reference · no Vibe Transfer yet · free positioning · 32 characters · alpha · counts against the Opus usage limit'**
+  String get modelHintV5;
+
+  /// No description provided for @modelHintV45.
+  ///
+  /// In en, this message translates to:
+  /// **'V4.5: Vibe Transfer + Character Reference · 5×5 grid · 6 characters · free on Opus'**
+  String get modelHintV45;
+
+  /// No description provided for @effortLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Effort'**
+  String get effortLabel;
+
+  /// No description provided for @effortMedium.
+  ///
+  /// In en, this message translates to:
+  /// **'Medium'**
+  String get effortMedium;
+
+  /// No description provided for @effortHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'High'**
+  String get effortHigh;
+
+  /// No description provided for @effortHighTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'V5 Full as it has always been: your own steps, sampler and negatives'**
+  String get effortHighTooltip;
+
+  /// No description provided for @effortMediumTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'A faster V5 Full. Steps, sampler and negative are fixed by NovelAI; your own come back on High'**
+  String get effortMediumTooltip;
+
+  /// No description provided for @effortHighHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Medium uses about 42% less than High at 23 steps, by NovelAI\'s figures, with fixed steps, sampler and negative.'**
+  String get effortHighHint;
+
+  /// No description provided for @effortMediumHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Steps, sampler and negative are fixed by NovelAI. Scale is still yours, and everything else comes back on High.'**
+  String get effortMediumHint;
+
+  /// No description provided for @effortRefsNotSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Precise References are kept but not sent on Medium. Set Effort to High to use them.'**
+  String get effortRefsNotSent;
+
+  /// No description provided for @effortLockedSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'Fixed on Medium. High uses your {value}.'**
+  String effortLockedSetting(String value);
+
+  /// No description provided for @effortRescaleOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get effortRescaleOff;
+
+  /// No description provided for @effortNegativeNotSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent on Medium: NovelAI uses its own Heavy list. Your negatives, including style and character ones, are kept for High. To avoid something now, add negative emphasis to the prompt, like -3::hat::'**
+  String get effortNegativeNotSent;
+
+  /// No description provided for @effortCharacterNegativeNotSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Not sent on Medium. Kept for High.'**
+  String get effortCharacterNegativeNotSent;
+
+  /// No description provided for @effortDemoNotSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Guest Mode: your safety negative ({prefix}) is not sent on Medium.'**
+  String effortDemoNotSent(String prefix);
+
+  /// No description provided for @costV5AllowancePercent.
+  ///
+  /// In en, this message translates to:
+  /// **'V5 ALLOWANCE · {percent}'**
+  String costV5AllowancePercent(String percent);
+
+  /// No description provided for @opusUsageRegularPercent.
+  ///
+  /// In en, this message translates to:
+  /// **'Opus V5 allowance: {percent}%. Refills ~{perDay}%/day.'**
+  String opusUsageRegularPercent(String percent, String perDay);
+
+  /// No description provided for @opusUsagePurchasedPercent.
+  ///
+  /// In en, this message translates to:
+  /// **'Purchased extra: {percent}%. Used once the allowance is empty; does not refill.'**
+  String opusUsagePurchasedPercent(String percent);
+
+  /// No description provided for @defaultsScaleTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset scale to NovelAI\'s default ({scale}). Medium fixes steps and sampler.'**
+  String defaultsScaleTooltip(String scale);
+
   /// No description provided for @mainRefreshAnlas.
   ///
   /// In en, this message translates to:
