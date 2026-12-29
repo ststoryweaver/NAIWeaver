@@ -2,9 +2,10 @@
 
 ## Core Generation
 - **Text-to-Image**: Full NovelAI Diffusion V5 / V4.5 generation with prompt/negative prompt, configurable dimensions, steps, scale, sampler selection
-- **Model Picker + Capability Layer**: V5 Full · V5 Curated · V4.5 Full · V4.5 Curated. Per-model capabilities (`NaiModel`/`NaiCaps`) gate the UI (Vibe Transfer / Character Reference greyed on V5 with a tooltip) and sanitise the request (V5: karras forced, no SMEA, raw coordinates, `params_version` 4; V4.5 unchanged). "DEFAULTS" resets steps/scale/sampler to NovelAI's per-model defaults
+- **Model Picker + Capability Layer**: V5 Full · V5 Curated · V4.5 Full · V4.5 Curated. Per-model capabilities (`NaiModel`/`NaiCaps`) gate the UI (Vibe Transfer greyed on V5 with a tooltip) and sanitise the request (V5: karras forced, no SMEA, raw coordinates, `params_version` 4; V4.5 unchanged). "DEFAULTS" resets steps/scale/sampler to NovelAI's per-model defaults
+- **V5 Full Effort (Medium / High)**: Medium is its own model id (`v5FullMedium`) shown as V5 Full plus an Effort control. `NaiCaps.fixedSettings` makes the request builder send 14 steps, Euler Ancestral and the Heavy negative; the UI locks those controls and keeps the user's values for High. Unsent negatives are recorded in the image metadata so an import restores them. Precise Reference on Medium is off behind one flag, `NaiCaps.mediumPreciseReference`
 - **V5 Extras**: free-drag character positioning (32 characters), TRANSPARENT BG toggle (RGBA output over a checkerboard), auto-`teXt:` from quoted strings (base + character prompts, blank-line separated, last in the base caption), V5 tags in autocomplete, V5 quality/UC style presets
-- **Opus V5 Usage Battery**: Anlas chip shows the V5 allowance (% / ~images left, warning colour when low) and the MODEL section shows a pre-flight FREE / V5 ALLOWANCE / COSTS ANLAS label
+- **Opus V5 Usage Battery**: Anlas chip shows the V5 allowance (% / ~images left, warning colour when low) plus any purchased extra usage (`0% +50%`) and the MODEL section shows a pre-flight FREE / V5 ALLOWANCE / COSTS ANLAS label
 - **Per-Model Steps and CFG Memory**: Switching between V4.5 and V5 restores the steps / guidance last used on each family (kept in the session snapshot and in backups as `model_render_settings`, so it survives with *Remember session* off). A style can carry its own steps/CFG override that applies while it is selected and hands back the per-model values when it is deselected
 - **Img2Img / Inpainting**: Source image transformation with strength/noise controls, client-side mask compositing for selective inpainting, canvas editor integration, mask save/load (export to PNG, load pre-painted masks), img2img presets (save/load/delete named settings), and mask customization (adjustable mask color, opacity, and overlay patterns with zoom/pan support)
 - **Img2Img Iterative Workflow**: "Use Result as Source" button to feed the current generation back as the img2img source for iterative refinement
@@ -13,6 +14,7 @@
 - **Custom Filename & Save-Subfolder Patterns**: `<prompt>`, `<seed>`, `<album:fallback>`, zero-padded date/time tokens and `<digits:0000>` per-folder counters with a live preview. Subfolders are auto-created under the output folder, under a custom export folder, and (Android) under a Storage Access Framework picked folder / SD card, where `<digits>` counts per subfolder too. The device-gallery album export is flat by design
 - **Multi-Character Generation**: Up to 6 characters (V4.5) / 32 (V5) with independent prompts, negative prompts, and pixel-coordinate positioning via `char_captions` and `use_coords`
 - **Character Interactions**: Typed interaction tags (`source#action`, `target#action`, `mutual#action`) automatically injected into character captions, with multi-participant support (multiple source/target characters per interaction)
+- **Character On/Off**: Leave a character out of a render without deleting it, from its card, compact chip or editor. Its interactions pause and come back with it; presets and sessions remember the switch
 - **Expanded Character Editor**: Inline character editor in the settings panel with per-character tag suggestions, UC editing, position grid, and character presets — alternative to the compact shelf
 - **Character Presets**: Save and load reusable character configurations (name, prompt, UC) for quick character switching
 - **Character Editor Mode**: Toggle between expanded (settings panel) and compact (shelf below prompt) modes via Settings
@@ -135,7 +137,7 @@
 
 ## NAIWeaver Packs
 - **Pack Export**: Select presets, styles, wildcards, saved references, and vibe transfers to bundle into a `.vpack` ZIP archive
-- **Pack Import**: Open `.vpack` files, preview contents, and selectively import items
+- **Pack Import**: Open `.vpack` files, preview contents, and selectively import items; large packs are read from disk in the background with a progress bar
 - **Director Reference Bundling**: Reference images extracted to `references/` in the ZIP and restored on import via `@ref:filename` pointers
 - **Saved References in Packs**: Saved director references included in pack export/import for portable reference sharing
 - **Vibe Transfers in Packs**: Vibe transfer configurations included in pack export/import for sharing aesthetic styles
@@ -144,7 +146,7 @@
 ## Metadata System
 - **PNG Metadata Injection**: Generation settings (prompt, seed, dimensions, sampler, etc.) embedded in PNG Comment and Description text chunks using isolate-based processing
 - **PNG Metadata Extraction**: Read settings back from any PNG with embedded metadata
-- **Drag-and-Drop Import**: Drag an image onto the main viewer to automatically extract and apply its generation settings
+- **Drop or Paste an Image** (desktop): Drop an image on the main screen, or paste one into the prompt (Ctrl/Cmd+V or right-click), and choose: import its settings, img2img, Precise Reference (with type), Vibe Transfer or Director Tools. Nothing changes until you pick; actions the model can't use say why; several images can be added as references or vibes together
 - **Selective Metadata Import**: Choose which categories to import (Prompt, Negative Prompt, Characters, Seed, Styles, Settings) with unavailable categories auto-detected and greyed out
 
 ## Localization
@@ -176,15 +178,18 @@
 - **Color Picker**: Hex color input with curated palette grid for quick color selection
 - **Live Preview**: Theme changes preview in real-time before saving
 
-## Security & Demo Mode
+## Security & Guest Mode
 - **PIN Lock**: 4-digit PIN to lock the app on launch, with set/verify dialogs and SHA-256 + salt hashing
 - **Lock on Resume**: Re-lock the app when returning from background (configurable)
 - **Biometric Unlock**: Fingerprint or face unlock support via `local_auth` (configurable), with enrollment availability check before enabling
 - **API Key Backup Fallback**: Automatic fallback to backed-up API key when primary key storage fails or is corrupted
-- **Demo Mode**: Toggle to filter the gallery to only show demo-safe images; persisted via SharedPreferences
-- **Demo Image Picker**: Full-screen grid picker to mark images as demo-safe, with ALL/CLEAR bulk actions and toggleable grid columns (cycles 2–3 on mobile, 3–5 on desktop)
-- **Tag Suggestion Suppression**: Tag auto-suggest is automatically hidden while demo mode is active
-- **Demo Prompt Prefixes**: Configurable positive prefix (default: "safe") and negative prefix (default: "nsfw, explicit") automatically prepended during generation when demo mode is on
+- **Guest Mode** (called Demo Mode before): For handing someone your device or sharing your screen. The gallery, its counts, slideshows and the gallery ZIP use only the images on your Guest List, and albums and saved slideshows without one are left out; persisted via SharedPreferences
+- **Separate Guest Workspace**: Turning it on puts away your prompts, image, characters, references and tool sessions (img2img, Enhance, Director Tools, Canvas, Cascade, Text Gen); turning it off brings them back, also after a restart when Remember Session is on. Guests start blank, and what they type is cleared at the end. Images they save stay in the gallery, not on the Guest List
+- **Hidden Tools**: Wildcards, Tag Library, Presets, Styles, Characters and pack export/import are covered while it is on
+- **PIN to Turn Off**: Uses the app PIN (or biometrics) if one is set, also for editing the Guest List or Guest Prompt Tags while it is on. Without a PIN anyone can turn it off, which the app says when you turn it on
+- **Guest List**: Full-screen grid picker for the images guests may see, with ALL/CLEAR bulk actions (confirmed first) and toggleable grid columns (cycles 2–3 on mobile, 3–5 on desktop); images can also be added or removed from the gallery's selection bar and the image view
+- **Tag Suggestion Suppression**: Tag auto-suggest is hidden in every text field while Guest Mode is on
+- **Guest Prompt Tags**: Configurable positive prefix (default: "safe") and negative prefix (default: "nsfw, explicit") prepended to what is sent in txt2img, img2img, inpaint, Enhance and Cascade while Guest Mode is on. They nudge the model and guarantee nothing. Not used by Director Tools or Text Gen, and V5 Full Medium sends no negative
 
 ## UI / UX
 - **Dark Theme (Default)**: High-contrast black (#000000) background with off-white (#FAFAFA) text, JetBrains Mono font

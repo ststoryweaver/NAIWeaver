@@ -14,6 +14,7 @@
 | `model` | family | inpainting id | notes |
 |---|---|---|---|
 | `nai-diffusion-5-full` | V5 | `nai-diffusion-5-full-inpainting` | |
+| `nai-diffusion-5-full-medium` | V5 | `nai-diffusion-5-full-medium-inpainting` | V5 Full at Medium effort. Fixed by NovelAI: 14 steps, `k_euler_ancestral`, Heavy negative (`tag_hint_uc_preset: 2`), blank character negatives, no `cfg_rescale`. Read from NovelAI's site on 2026-12-29, not yet tried live |
 | `nai-diffusion-5-curated` | V5 | `nai-diffusion-4-5-curated-inpainting` | NovelAI's UI routes V5 Curated inpaint to the V4.5 Curated model until V5 Curated inpainting ships |
 | `nai-diffusion-4-5-full` | V4.5 | `nai-diffusion-4-5-full-inpainting` | app default (`NaiModel.fallback`) |
 | `nai-diffusion-4-5-curated` | V4.5 | `nai-diffusion-4-5-curated-inpainting` | |

@@ -19,7 +19,7 @@ Check out the github page to test it out, https://ststoryweaver.github.io/NAIWea
 - Anlas balance tracker in app bar with auto-refresh after generation
 - Furry mode toggle for fur dataset prefix in txt2img and Cascade
 - In-app update checker via GitHub releases API
-- PNG metadata round-trip — settings embedded in images, re-importable via drag-and-drop
+- PNG metadata round-trip — settings embedded in images, re-importable via drag-and-drop or by pasting the file
 - Seed control with randomization toggle for reproducible generations
 - Duplicate generation detection with warning snackbar and quick randomize action
 - Widescreen sidebar layout mode for ultrawide and multi-monitor setups
@@ -70,7 +70,7 @@ A NovelAI text-model tool with a continue-style multiline input, model picker, f
 - Virtual albums (folder-like organization without moving files)
 - Sort by date, name, or file size
 - Image info overlay on hover
-- Demo mode with PIN lock and biometric unlock for privacy
+- Guest Mode with PIN lock and biometric unlock for privacy
 - Android data protection: "Keep app data?" prompt on uninstall, auto-backup to Google Drive
 
 ### Tools Hub (16 Tools)

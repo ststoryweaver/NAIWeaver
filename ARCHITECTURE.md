@@ -81,6 +81,7 @@ lib/
 │   │   ├── reference_library_service.dart # Reference library operations
 │   │   └── download_manager.dart          # Generic download manager shared across features
 │   ├── utils/
+│   │   ├── fixed_settings_metadata.dart   # Import rules for models with fixed settings (V5 Full Medium)
 │   │   ├── image_utils.dart               # PNG metadata inject/extract (runs in Isolate)
 │   │   ├── nai_coordinate_utils.dart      # Character positioning math
 │   │   ├── responsive.dart                # Shared utilities: isMobile(), isDesktopPlatform(), responsiveFont(), touchTarget()
@@ -97,6 +98,7 @@ lib/
 │       ├── comparison_slider.dart         # Reusable before/after comparison with zoom/pan
 │       ├── confirm_dialog.dart            # Reusable confirmation dialog
 │       ├── progress_dialog.dart           # Reusable progress dialog with cancel support
+│       ├── value_text_field.dart          # Text field for a value kept elsewhere; keeps cursor, undo and IME input
 │       ├── vision_slider.dart             # Themed slider widget
 │       ├── section_title.dart             # Reusable section title widget
 │       ├── color_swatch_row.dart          # Color swatch row for theme editing
@@ -119,13 +121,21 @@ lib/
     │   ├── services/
     │   │   ├── session_snapshot_service.dart   # Generation session state snapshots
     │   │   ├── character_manager.dart         # Character lifecycle management
+    │   │   ├── active_characters.dart         # Leaves out characters that are off and re-points interactions (index-based) before a request
     │   │   ├── preset_service.dart            # Preset apply/save logic extracted from notifier
     │   │   ├── metadata_import_service.dart   # PNG metadata import and field restoration
+    │   │   ├── incoming_image_service.dart    # Reads dropped/pasted files: type by content, limits, thumbnail, metadata (Isolate)
+    │   │   ├── image_clipboard.dart           # Files and pictures on the system clipboard, behind an interface
     │   │   └── model_settings_memory.dart     # RenderSettingsCoordinator: per-model steps/CFG memory + per-style override
     │   └── widgets/
+    │       ├── effort_controls.dart           # V5 Full Effort selector, locked fields and "not sent" notes
     │       ├── settings_panel.dart         # Collapsible advanced settings panel with custom resolutions
     │       ├── image_viewer.dart           # Interactive image display with zoom
+    │       ├── incoming_image_handler.dart # Drop target, and carrying out what was picked for a dropped/pasted image
+    │       ├── incoming_image_menu.dart    # The "what do you want to do with this image?" menu
+    │       ├── image_paste_region.dart     # Image paste (shortcut + right-click) for the prompt field
     │       ├── character_shelf.dart        # Horizontal character chip shelf (compact mode)
+    │       ├── character_toggle.dart       # On/off eye button shared by cards, chips, editor sheet and preset editor
     │       ├── inline_character_editor.dart # Expanded inline character editor with presets, tag suggestions, position grid
     │       ├── character_editor_sheet.dart # Character editing bottom sheet
     │       ├── action_interaction_sheet.dart # Multi-participant interaction editor
@@ -322,6 +332,8 @@ WildcardNotifier             (depends on: GenerationNotifier — for tagService,
 TagLibraryNotifier           (depends on: GenerationNotifier — for tagService)
 ```
 
+`GuestWorkspaceHost` (`core/guest/guest_workspace.dart`) sits below these providers and above `MaterialApp`. It provides the workspace notifiers again: the same instances normally, blank ones while Guest Mode is on (see **Guest Mode**).
+
 **Standalone notifiers** use `ChangeNotifierProvider(create: ...)`.
 **Dependent notifiers** use `ChangeNotifierProxyProvider` variants (e.g. `ChangeNotifierProxyProvider2`, `ChangeNotifierProxyProvider6`) to inject dependencies.
 
@@ -346,7 +358,9 @@ The persistence setting is available only on native platforms. Web supplies no p
 CanvasPaintSurface and MaskCanvas observe raw pointer arrival and cancellation before InteractiveViewer's scale callbacks can commit a one-finger stroke. A second pointer cancels the active gesture and latches multi-pointer suppression until all contacts end. A remaining pinch finger cannot begin painting; a fresh contact can. This keeps pinch zoom and mouse painting on the same interaction path without leaving partial strokes.
 
 ### PNG Metadata Round-Trip
-Generation settings are embedded in PNG text chunks as JSON. Drag-and-drop import reads these chunks to reconstruct settings, enabling generate-save-reimport workflows.
+Generation settings are embedded in PNG text chunks as JSON. Importing reads these chunks to reconstruct settings, enabling generate-save-reimport workflows.
+
+On desktop, a dropped file (`IncomingImageDropTarget`) and an image pasted into the prompt (`ImagePasteRegion`) both go through `IncomingImageHandler.open`: `IncomingImageService` reads and checks the files in an isolate (by content, with size limits), the menu returns a choice, and only then does a notifier change. The handler ignores calls while its screen is covered or a menu is already open, because `desktop_drop` also reports drops to covered screens.
 
 ### Reference Image Processing
 Both Director Reference and Vibe Transfer share `ReferenceImageProcessor` which resizes/pads images to NAI-compatible target dimensions (1024x1536, 1536x1024, or 1472x1472) via `compute()` isolate.
@@ -362,6 +376,14 @@ The Tools Hub sidebar defines tool items in a `_getTools()` method returning a l
 
 ### Characters & Outfits
 A `SavedCharacter` is stored as one JSON file (`CharacterLibraryService`), with its closet of `ClosetOutfit`s persisted separately (`ClosetService`) so wardrobes stay portable — clothing never lives on the character. Appearance is split into buckets (base / face / hair / body, plus NSFW sub-buckets). Each outfit tracks per-slot dressing state; `outfit_classifier`/`outfit_slots_data` define the garment taxonomy and concealment rules, and `OutfitRenderer` renders an outfit at its current state (hiding concealed layers, adding `nsfw` when dishevelled). Saved characters surface in the tag autocomplete as `[Name]`/`[Name (Outfit)]`; on insertion, `CharacterLibraryNotifier` expands them into the full tag block and routes the character's + outfit's de-duplicated negative tags to the correct negative field. AI character/wardrobe generation (`CharacterGenService`, `WardrobeGeneratorService`) issues a single bounded text-gen call (`<<END>>` stop string) through `TextGenNotifier`, with gender- and era-aware undergarment rules. Photoshoot mode works on an ephemeral copy of the outfit and only writes back on an explicit "save state to outfit".
+
+### Guest Mode
+- **Two workspaces, not a cleared one.** `GuestWorkspaceHost` swaps which instances of the workspace notifiers (Generation, DirectorRef, VibeTransfer, ReferenceLibrary, DirectorTools, Enhance, TextGen, Cascade, Img2Img, Canvas) the screens find. The user's are never touched, so a running job finishes where it started, and only the user's `GenerationNotifier` reads or writes the session snapshot. Guest instances live in memory and write no presets, cascades, references or model settings. A new notifier that holds private work belongs in `Workspace`.
+- **Look up notifiers after an `await` with care**: the tree may have switched. Hold the instance from before. `GalleryNotifier.guestSwitches` tells whether that happened. Pages below the current one are closed on a switch (`GuestRouteObserver`), and the main screen is rebuilt (`PerWorkspace`).
+- **Anything that lists, counts or exports images uses `GalleryNotifier.visibleItems` / `visibleAlbums`** (or `activeItems`). `items`, `allItems` and `albums` ignore Guest Mode.
+- **Prompt tags** go through `GuestPromptTags` (`core/guest/guest_prompt_tags.dart`) on the text being sent, never on stored text. `guest_prompt_tags` in the metadata marks such an image, with the user's text in `original_prompt` and `original_negative_prompt`. `guest_tagged_prompt` and `guest_tagged_negative` hold that text with the tags, so an import that keeps a style's text can take just the tags out.
+- **Tool settings in preferences** (custom sizes, Focused Inpaint) are kept in memory by `PreferencesService` while Guest Mode is on. A new setting that a tool saves needs the same (`_guestValue` / `_keepForGuest`); what is on the Settings page is app-wide and saved.
+- **PIN**: `core/guest/guest_gate.dart` (`confirmOwner`) reuses `PinEntryScreen`, with one attempt counter for all of its uses. Tag suggestions are stopped in `TagSuggestionHelper` and `TagSuggestionOverlay`.
 
 ### Tag Autocomplete & Imported Tag Sources
 `TagService` merges the bundled Danbooru list with every enabled imported source into one lookup. The bundled record always wins a name collision and only absorbs extra aliases / a higher count; among imported lists the manifest order is the priority. `TagSourceService` persists `Tags/sources/tag_sources.json` (ordered manifest), one `<id>.json` per source and a `user_tag_state.json` sidecar for favourites / example images, all through `KvStore` so it works on web too. `TagListParser` sniffs the file shape (a1111 CSV, header CSV in any column order, e621 `db_export`, JSON array/map, plain text, optionally gzipped) and `TagSiteProfile` maps the site-specific category digits (the same digit means *meta* on Danbooru and *species* on e621). Prefix suggestions come from a sorted-name index searched by binary search; the substring and alias passes only run when the prefix pass under-fills the result list.
@@ -455,7 +477,7 @@ Context-aware floating action buttons rendered on the image viewer. Each button 
 2. Director reference images extracted to `references/` directory in the ZIP, referenced via `@ref:filename` pointers in preset JSON
 3. Saved director references and vibe transfers are included in packs via `saved_refs/` and `saved_vibes/` directories
 4. The settings blob is allowlisted on both export and import — API key, PIN hash, and folder paths are intentionally excluded so a pack can't inject those
-5. `PackService.importPack()` opens a `.vpack`, extracts contents, and restores items with reference image re-embedding (a restart fully applies imported settings/themes)
+5. `PackService.importPackFile()` (native: from the path, in an isolate, with progress) or `importPack()` (web: from bytes) opens a `.vpack`, extracts contents, and restores items with reference image re-embedding (a restart fully applies imported settings/themes)
 6. `GenerationNotifier.reloadPresetsAndStyles()` refreshes state after import
 
 ## Data Files
