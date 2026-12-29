@@ -1273,5 +1273,6 @@
 
   "packTagSourcesSection": "タグリスト ({selected}/{total})",
 
+  "naiMayBeCharged": "NovelAIからの応答を受け取れませんでした。すでに料金が発生している可能性があります。再試行する前にAnlas残高を確認してください。",
   "mainImportFailed": "設定のインポートに失敗しました: {error}"
 }

@@ -248,7 +248,7 @@ class _PhotoshootScreenState extends State<PhotoshootScreen>
       if (st.hasAuthError) {
         showErrorSnackBar(context, 'AUTH ERROR — CHECK API KEY');
       } else if (st.errorMessage != null && st.errorMessage!.isNotEmpty) {
-        showErrorSnackBar(context, 'GENERATION FAILED: ${st.errorMessage}');
+        showErrorSnackBar(context, 'GENERATION FAILED: ${st.errorMessage}', mayBeCharged: st.errorMayBeCharged);
       } else {
         showAppSnackBar(context, 'GENERATED');
       }

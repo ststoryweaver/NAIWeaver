@@ -3910,6 +3910,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get naiMayBeCharged =>
+      'NovelAI\'s answer never arrived. It may have charged for this anyway: check your Anlas before trying again.';
+
+  @override
   String mainImportFailed(String error) {
     return 'Failed to import settings: $error';
   }

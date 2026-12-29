@@ -572,7 +572,7 @@ class _ImageDetailViewState extends State<ImageDetailView>
     } catch (e) {
       if (!mounted) return;
       Navigator.of(context).pop();
-      showErrorSnackBar(context, context.l.naiUpscaleFailed);
+      showErrorSnackBar(context, context.l.naiUpscaleFailed, mayBeCharged: mayHaveBeenCharged(e));
     }
   }
 
@@ -653,7 +653,7 @@ class _ImageDetailViewState extends State<ImageDetailView>
     } catch (e) {
       if (!mounted) return;
       Navigator.of(context).pop();
-      showErrorSnackBar(context, context.l.naiBgRemovalFailed);
+      showErrorSnackBar(context, context.l.naiBgRemovalFailed, mayBeCharged: mayHaveBeenCharged(e));
     }
   }
 
@@ -1206,7 +1206,7 @@ class _ImageDetailViewState extends State<ImageDetailView>
                                         showAppSnackBar(context, context.l.galleryAddedAsVibe, color: t.accentVibeTransfer);
                                       } catch (e) {
                                         if (!context.mounted) return;
-                                        showErrorSnackBar(context, context.l.galleryVibeTransferFailed(e.toString()));
+                                        showErrorSnackBar(context, context.l.galleryVibeTransferFailed(e.toString()), mayBeCharged: mayHaveBeenCharged(e));
                                       }
                                     },
                                   ),

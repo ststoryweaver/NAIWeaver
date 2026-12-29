@@ -3824,6 +3824,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get naiMayBeCharged => '未收到 NovelAI 的响应，但可能已经扣费。重试前请先检查 Anlas 余额。';
+
+  @override
   String mainImportFailed(String error) {
     return '导入设置失败：$error';
   }

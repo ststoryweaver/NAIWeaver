@@ -3840,6 +3840,10 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get naiMayBeCharged =>
+      'NovelAIからの応答を受け取れませんでした。すでに料金が発生している可能性があります。再試行する前にAnlas残高を確認してください。';
+
+  @override
   String mainImportFailed(String error) {
     return '設定のインポートに失敗しました: $error';
   }

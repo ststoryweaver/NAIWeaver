@@ -7243,6 +7243,12 @@ abstract class AppLocalizations {
   /// **'TAG LISTS ({selected}/{total})'**
   String packTagSourcesSection(int selected, int total);
 
+  /// No description provided for @naiMayBeCharged.
+  ///
+  /// In en, this message translates to:
+  /// **'NovelAI\'s answer never arrived. It may have charged for this anyway: check your Anlas before trying again.'**
+  String get naiMayBeCharged;
+
   /// No description provided for @mainImportFailed.
   ///
   /// In en, this message translates to:

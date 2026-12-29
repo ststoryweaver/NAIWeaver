@@ -5,8 +5,10 @@ import 'package:flutter/foundation.dart';
 import '../../features/generation/models/nai_character.dart';
 import '../models/nai_model.dart';
 import 'nai_request_builder.dart';
+import 'paid_request.dart';
 
 export 'nai_request_builder.dart' show sanitizePromptForNai;
+export 'paid_request.dart' show mayHaveBeenCharged;
 
 /// Result of an image generation
 class GenerationResult {
@@ -73,7 +75,8 @@ class NovelAIService {
     }
   }
 
-  /// POST with automatic retry on connection/timeout errors.
+  /// POST that is only sent again when it certainly never reached the server:
+  /// these requests cost Anlas, and one that timed out may have been run.
   Future<Response<dynamic>> _postWithRetry(
     String url, {
     required dynamic data,
@@ -83,10 +86,10 @@ class NovelAIService {
       try {
         return await _dio.post(url, data: data, options: options);
       } on DioException catch (e) {
-        final retryable = e.type == DioExceptionType.connectionError ||
-            e.type == DioExceptionType.receiveTimeout ||
-            e.type == DioExceptionType.sendTimeout;
-        if (!retryable || attempt >= 2) rethrow;
+        // A connection timeout is safe to repeat too, but took a minute already.
+        final again = neverReachedServer(e) &&
+            e.type != DioExceptionType.connectionTimeout;
+        if (!again || attempt >= 2) rethrow;
         debugPrint('NovelAIService: Retry ${attempt + 1} for $url');
         await Future.delayed(Duration(seconds: (attempt + 1) * 2));
       }

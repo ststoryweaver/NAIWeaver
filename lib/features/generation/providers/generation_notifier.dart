@@ -122,6 +122,10 @@ class GenerationState {
   /// Last `/user/subscription` read (tier, Anlas, V5 usage battery).
   final NaiSubscription? subscription;
   final String? errorMessage;
+
+  /// The failed request may have been run and charged (see
+  /// [mayHaveBeenCharged]), which must be said along with [errorMessage].
+  final bool errorMayBeCharged;
   final int? anlas;
   final String characterEditorMode;
   final List<CharacterPreset> characterPresets;
@@ -169,6 +173,7 @@ class GenerationState {
     this.transparentBackground = false,
     this.subscription,
     this.errorMessage,
+    this.errorMayBeCharged = false,
     this.anlas,
     this.characterEditorMode = 'expanded',
     this.characterPresets = const [],
@@ -219,6 +224,7 @@ class GenerationState {
     NaiSubscription? subscription,
     bool clearSubscription = false,
     String? errorMessage,
+    bool errorMayBeCharged = false,
     bool clearErrorMessage = false,
     int? anlas,
     bool clearAnlas = false,
@@ -270,6 +276,8 @@ class GenerationState {
       transparentBackground: transparentBackground ?? this.transparentBackground,
       subscription: clearSubscription ? null : (subscription ?? this.subscription),
       errorMessage: clearErrorMessage ? null : (errorMessage ?? this.errorMessage),
+      errorMayBeCharged: !clearErrorMessage &&
+          (errorMessage != null ? errorMayBeCharged : this.errorMayBeCharged),
       anlas: clearAnlas ? null : (anlas ?? this.anlas),
       characterEditorMode: characterEditorMode ?? this.characterEditorMode,
       characterPresets: characterPresets ?? this.characterPresets,
@@ -1328,7 +1336,7 @@ class GenerationNotifier extends ChangeNotifier {
       _state = _state.copyWith(hasAuthError: true);
     } catch (e) {
       debugPrint("Generation error: $e");
-      _state = _state.copyWith(errorMessage: _formatError(e));
+      _state = _state.copyWith(errorMessage: _formatError(e), errorMayBeCharged: mayHaveBeenCharged(e));
     } finally {
       _state = _state.copyWith(isLoading: false);
       notifyListeners();
@@ -1766,8 +1774,10 @@ class GenerationNotifier extends ChangeNotifier {
     await _presetService.savePresets(updatedPresets);
   }
 
+  /// [onError] is told why when nothing was made.
   Future<Uint8List?> generateQuickPreview(String tag,
-      {TagPreviewSettings? previewSettings}) async {
+      {TagPreviewSettings? previewSettings,
+      void Function(Object error)? onError}) async {
     final settings = previewSettings ?? TagPreviewSettings();
 
     try {
@@ -1802,6 +1812,7 @@ class GenerationNotifier extends ChangeNotifier {
       return result.imageBytes;
     } catch (e) {
       debugPrint("Quick preview error: $e");
+      onError?.call(e);
       return null;
     }
   }
@@ -1881,7 +1892,7 @@ class GenerationNotifier extends ChangeNotifier {
       return null;
     } catch (e) {
       debugPrint("Cascade generation error: $e");
-      _state = _state.copyWith(errorMessage: _formatError(e));
+      _state = _state.copyWith(errorMessage: _formatError(e), errorMayBeCharged: mayHaveBeenCharged(e));
       return null;
     } finally {
       _state = _state.copyWith(isLoading: false);
@@ -2023,7 +2034,7 @@ class GenerationNotifier extends ChangeNotifier {
       return null;
     } catch (e) {
       debugPrint("Img2Img generation error: $e");
-      _state = _state.copyWith(errorMessage: _formatError(e));
+      _state = _state.copyWith(errorMessage: _formatError(e), errorMayBeCharged: mayHaveBeenCharged(e));
       return null;
     } finally {
       _state = _state.copyWith(isLoading: false);

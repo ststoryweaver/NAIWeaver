@@ -12,6 +12,7 @@ import 'package:gal/gal.dart';
 import 'package:provider/provider.dart';
 import '../../../core/l10n/l10n_extensions.dart';
 import '../../../core/services/preferences_service.dart';
+import '../../../core/services/novel_ai_service.dart' show mayHaveBeenCharged;
 import '../../../core/services/saf_export_service.dart';
 import '../../../core/theme/theme_extensions.dart';
 import '../../../core/widgets/confirm_dialog.dart';
@@ -426,6 +427,8 @@ class _GalleryScreenState extends State<GalleryScreen> {
     final gallery = context.read<GalleryNotifier>();
     final total = selectedItems.length;
     int completed = 0;
+    int saved = 0;
+    bool mayBeCharged = false;
 
     final progress = mounted ? showProgressDialog(context, title: context.l.naiUpscaling, progressColor: context.tRead.accentEdit) : null;
 
@@ -448,7 +451,9 @@ class _GalleryScreenState extends State<GalleryScreen> {
         final baseName = p.basenameWithoutExtension(item.file.path);
         final timestamp = generateTimestamp();
         await gallery.saveMLResult(result, 'NAI_UP_${baseName}_$timestamp.png');
+        saved++;
       } catch (e) {
+        mayBeCharged = mayBeCharged || mayHaveBeenCharged(e);
         debugPrint('_GalleryScreenState._bulkNaiUpscale: $e');
       }
       completed++;
@@ -458,7 +463,10 @@ class _GalleryScreenState extends State<GalleryScreen> {
     progress?.close();
 
     if (mounted) {
-      showAppSnackBar(context, context.l.naiUpscaledCount(completed, total));
+      final message = context.l.naiUpscaledCount(saved, total);
+      saved == total
+          ? showAppSnackBar(context, message)
+          : showErrorSnackBar(context, message, mayBeCharged: mayBeCharged);
     }
     _exitSelectionMode();
   }

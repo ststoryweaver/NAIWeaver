@@ -30,7 +30,7 @@ class VibeTransferShelf extends StatelessWidget {
             return;
           } catch (e) {
             if (context.mounted) {
-              showErrorSnackBar(context, 'Failed to encode vibe image');
+              showErrorSnackBar(context, 'Failed to encode vibe image', mayBeCharged: mayHaveBeenCharged(e));
             }
             return;
           }

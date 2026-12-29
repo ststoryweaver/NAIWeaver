@@ -12,6 +12,7 @@ import '../../../core/utils/app_snackbar.dart';
 import '../../generation/providers/generation_notifier.dart';
 import '../../../core/utils/responsive.dart';
 import '../../../core/models/tag_category.dart';
+import '../../../core/services/novel_ai_service.dart' show mayHaveBeenCharged;
 import '../../../core/services/tag_service.dart';
 import '../providers/tag_library_notifier.dart';
 import 'tag_detail_sheet.dart';
@@ -479,8 +480,10 @@ class _QuickTagPreviewDialogState extends State<_QuickTagPreviewDialog> {
   Future<void> _generate() async {
     final genNotifier = context.read<GenerationNotifier>();
     final libNotifier = context.read<TagLibraryNotifier>();
+    var mayBeCharged = false;
     final bytes = await genNotifier.generateQuickPreview(widget.tag,
-        previewSettings: libNotifier.state.previewSettings);
+        previewSettings: libNotifier.state.previewSettings,
+        onError: (e) => mayBeCharged = mayHaveBeenCharged(e));
 
     if (mounted) {
       setState(() {
@@ -488,6 +491,7 @@ class _QuickTagPreviewDialogState extends State<_QuickTagPreviewDialog> {
         _isLoading = false;
         if (bytes == null) {
           _error = context.l.tagLibGenerationFailed;
+          if (mayBeCharged) _error = '$_error\n${context.l.naiMayBeCharged}';
         }
       });
     }

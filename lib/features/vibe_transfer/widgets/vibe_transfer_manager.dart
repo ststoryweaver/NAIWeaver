@@ -153,7 +153,7 @@ class _VibeTransferManagerState extends State<VibeTransferManager> {
             return;
           } catch (e) {
             if (context.mounted) {
-              showErrorSnackBar(context, context.l.refVibeEncodeFailed(e.toString()));
+              showErrorSnackBar(context, context.l.refVibeEncodeFailed(e.toString()), mayBeCharged: mayHaveBeenCharged(e));
             }
             return;
           }

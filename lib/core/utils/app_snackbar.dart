@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../l10n/l10n_extensions.dart';
 import '../theme/theme_extensions.dart';
 
 void showAppSnackBar(BuildContext context, String message, {Color? color, SnackBarAction? action}) {
@@ -18,12 +19,16 @@ void showAppSnackBar(BuildContext context, String message, {Color? color, SnackB
   ));
 }
 
-void showErrorSnackBar(BuildContext context, String message) {
+/// [mayBeCharged]: see `mayHaveBeenCharged`; adds a warning to check the
+/// balance before trying again.
+void showErrorSnackBar(BuildContext context, String message, {bool mayBeCharged = false}) {
   final t = context.tRead;
+  if (mayBeCharged) message = '$message\n${context.l.naiMayBeCharged}';
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(
     content: Text(message, style: TextStyle(color: t.accentDanger, fontSize: t.fontSize(11))),
     backgroundColor: const Color(0xFF1A0A0A),
     behavior: SnackBarBehavior.floating,
+    duration: Duration(seconds: mayBeCharged ? 10 : 4),
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(4),
       side: BorderSide(color: t.accentDanger.withValues(alpha: 0.3)),

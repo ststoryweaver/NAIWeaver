@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
+import 'paid_request.dart';
 import 'text_gen_service.dart';
 
 /// NovelAI text-generation backend.
@@ -24,16 +25,17 @@ import 'text_gen_service.dart';
 ///   (body `{input, model, parameters:{…}}`; response `{"output":"…"}`; stream
 ///   is SSE `data: {"token":"…","ptr":N,"final":bool}`).
 ///
-/// Same `pst-` bearer token as image gen. Mirrors [NovelAIService]'s timeouts +
-/// light retry on transient 5xx/429.
+/// Same `pst-` bearer token as image gen. Mirrors [NovelAIService]'s timeouts and
+/// light retry on transient errors (see [_isRetryable]).
 class NaiTextService implements TextGenService {
   static const String _textHost = 'https://text.novelai.net';
 
-  final Dio _dio = Dio();
+  final Dio _dio;
   final String _apiKey;
   final Random _rng = Random();
 
-  NaiTextService(this._apiKey) {
+  /// [dio] is for tests, which answer requests without touching the network.
+  NaiTextService(this._apiKey, {Dio? dio}) : _dio = dio ?? Dio() {
     _dio.options.connectTimeout = const Duration(seconds: 60);
     _dio.options.receiveTimeout = const Duration(minutes: 5);
     if (kDebugMode) {
@@ -91,14 +93,13 @@ class NaiTextService implements TextGenService {
     }
   }
 
+  /// When the server never got the request, or answered with a passing error
+  /// (429, 5xx). Not after a timeout or a lost connection: it may have run.
   bool _isRetryable(DioException e) {
-    if (e.type == DioExceptionType.connectionError ||
-        e.type == DioExceptionType.receiveTimeout ||
-        e.type == DioExceptionType.sendTimeout) {
-      return true;
-    }
     final code = e.response?.statusCode;
-    return code == 429 || (code != null && code >= 500 && code < 600);
+    if (code != null) return code == 429 || (code >= 500 && code < 600);
+    return neverReachedServer(e) &&
+        e.type != DioExceptionType.connectionTimeout;
   }
 
   Map<String, dynamic> _bodyFor(TextGenRequest req, {required bool stream}) {

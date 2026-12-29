@@ -434,7 +434,12 @@ class _SimpleGeneratorAppState extends State<SimpleGeneratorApp> with SingleTick
 
     // Show generation error
     if (state.errorMessage != null) {
-      _showError(context, state.errorMessage!);
+      _showError(
+          context,
+          state.errorMayBeCharged
+              ? '${state.errorMessage}\n${context.l.naiMayBeCharged}'
+              : state.errorMessage!,
+          duration: Duration(seconds: state.errorMayBeCharged ? 10 : 5));
       notifier.clearError();
     }
 
@@ -464,13 +469,14 @@ class _SimpleGeneratorAppState extends State<SimpleGeneratorApp> with SingleTick
     }
   }
 
-  void _showError(BuildContext context, String message) {
+  void _showError(BuildContext context, String message,
+      {Duration duration = const Duration(seconds: 5)}) {
     final t = context.tRead;
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         backgroundColor: const Color(0xFF1A0000),
-        duration: const Duration(seconds: 5),
+        duration: duration,
         behavior: SnackBarBehavior.floating,
         margin: const EdgeInsets.all(16),
         shape: RoundedRectangleBorder(

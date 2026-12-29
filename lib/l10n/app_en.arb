@@ -1362,6 +1362,7 @@
   "packTagSourcesSection": "TAG LISTS ({selected}/{total})",
   "@packTagSourcesSection": { "placeholders": { "selected": { "type": "int" }, "total": { "type": "int" } } },
 
+  "naiMayBeCharged": "NovelAI's answer never arrived. It may have charged for this anyway: check your Anlas before trying again.",
   "mainImportFailed": "Failed to import settings: {error}",
   "@mainImportFailed": { "placeholders": { "error": { "type": "String" } } }
 }
