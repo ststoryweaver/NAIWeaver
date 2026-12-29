@@ -3152,6 +3152,9 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get maskLoadFailed => 'マスク画像を読み込めませんでした';
+
+  @override
   String get mainRefreshAnlas => 'Anlasを更新';
 
   @override

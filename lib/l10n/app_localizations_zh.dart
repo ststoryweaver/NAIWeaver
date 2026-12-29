@@ -3140,6 +3140,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get maskLoadFailed => '无法读取该蒙版图片';
+
+  @override
   String get mainRefreshAnlas => '刷新资源';
 
   @override

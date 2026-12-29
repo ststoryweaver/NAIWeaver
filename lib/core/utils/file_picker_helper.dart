@@ -1,12 +1,27 @@
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 
-/// Image extensions for manual filtering when using FileType.any.
-const _imageExtensions = {'.png', '.jpg', '.jpeg', '.webp', '.bmp', '.gif'};
+/// Image extensions the app can read, for desktop dialogs and for manual
+/// filtering when using FileType.any.
+const _imageExtensions = ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'];
 
-bool _isAndroid() => !kIsWeb && Platform.isAndroid;
+/// Stands in for [Platform.operatingSystem] in tests.
+@visibleForTesting
+String? debugPickerOs;
+
+String get _os => debugPickerOs ?? Platform.operatingSystem;
+
+bool _isAndroid() => !kIsWeb && _os == 'android';
+
+bool _isDesktop() => !kIsWeb && const {'windows', 'linux', 'macos'}.contains(_os);
+
+bool _hasExtension(PlatformFile file, List<String> extensions) {
+  final path = file.path?.toLowerCase();
+  return path != null &&
+      extensions.any((e) => path.endsWith('.${e.toLowerCase()}'));
+}
 
 /// Picks image files using the platform media picker.
 ///
@@ -30,15 +45,16 @@ Future<FilePickerResult?> pickImageFiles({
       compressionQuality: 0,
     );
     if (result == null) return null;
-    final filtered = result.files.where((f) {
-      if (f.path == null) return false;
-      final ext = f.path!.toLowerCase();
-      return _imageExtensions.any((e) => ext.endsWith(e));
-    }).toList();
+    final filtered =
+        result.files.where((f) => _hasExtension(f, _imageExtensions)).toList();
     return filtered.isEmpty ? null : FilePickerResult(filtered);
   }
+  // file_picker's own desktop image filter (Windows, Linux and macOS alike)
+  // is bmp/gif/jpeg/jpg/png, which hides .webp files: pass our list instead.
+  final desktop = _isDesktop();
   return FilePicker.platform.pickFiles(
-    type: FileType.image,
+    type: desktop ? FileType.custom : FileType.image,
+    allowedExtensions: desktop ? _imageExtensions : null,
     allowMultiple: allowMultiple,
     withData: effectiveWithData,
     // file_picker 8.x defaults compressionQuality to 30, which forces a
@@ -60,10 +76,21 @@ Future<Uint8List?> readPickedFileBytes(PlatformFile file) async {
 
 /// Picks files with custom extensions, using [FileType.any] on Android
 /// (where [FileType.custom] can fail) with manual extension filtering.
+///
+/// Null means nothing usable was picked. When that is because every picked
+/// file had the wrong extension, [onRejected] is told which files they were,
+/// so the caller can say so instead of doing nothing.
+///
+/// Leave [withData] off for files that can be large: Android reads the whole
+/// file onto the Java heap for it, and running out there kills the app.
+/// [onFileLoading] reports when Android starts and stops copying the picked
+/// file into the app's cache.
 Future<FilePickerResult?> pickCustomFiles({
   required List<String> allowedExtensions,
   bool allowMultiple = false,
   bool withData = false,
+  void Function(List<PlatformFile> files)? onRejected,
+  void Function(FilePickerStatus status)? onFileLoading,
 }) async {
   final android = _isAndroid();
   final result = await FilePicker.platform.pickFiles(
@@ -71,15 +98,15 @@ Future<FilePickerResult?> pickCustomFiles({
     allowedExtensions: android ? null : allowedExtensions,
     allowMultiple: allowMultiple,
     withData: kIsWeb || withData,
+    onFileLoading: onFileLoading,
   );
   if (result == null || !android) return result;
 
-  final exts = allowedExtensions.map((e) => '.$e'.toLowerCase()).toSet();
-  final filtered = result.files.where((f) {
-    if (f.path == null) return false;
-    final path = f.path!.toLowerCase();
-    return exts.any((e) => path.endsWith(e));
-  }).toList();
-
-  return filtered.isEmpty ? null : FilePickerResult(filtered);
+  final filtered =
+      result.files.where((f) => _hasExtension(f, allowedExtensions)).toList();
+  if (filtered.isEmpty) {
+    if (result.files.isNotEmpty) onRejected?.call(result.files);
+    return null;
+  }
+  return FilePickerResult(filtered);
 }

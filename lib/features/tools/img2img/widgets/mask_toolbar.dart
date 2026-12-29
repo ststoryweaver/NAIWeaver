@@ -3,11 +3,14 @@ import 'package:file_picker/file_picker.dart';
 import '../../../../core/utils/file_picker_helper.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:image/image.dart' as img;
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../../../core/theme/theme_extensions.dart';
 import '../../../../core/theme/vision_tokens.dart';
 import '../../../../core/utils/app_snackbar.dart';
+import '../../../../core/l10n/l10n_extensions.dart';
+import '../../../../core/utils/image_format.dart';
 import '../../../../core/utils/responsive.dart';
 import '../../../../core/utils/web_download.dart';
 import '../../../../core/widgets/vision_slider.dart';
@@ -25,6 +28,18 @@ const _maskColorPresets = <int>[
   0xFFFFFFFF, // white
   0xFFFF0000, // red
 ];
+
+/// Re-encodes a WebP mask as PNG; null when it can't be decoded.
+@visibleForTesting
+Uint8List? webpMaskToPng(Uint8List bytes) {
+  try {
+    final decoded = img.decodeWebP(bytes);
+    if (decoded == null) return null;
+    return img.encodePng(decoded, singleFrame: true);
+  } catch (_) {
+    return null;
+  }
+}
 
 class MaskToolbar extends StatefulWidget {
   const MaskToolbar({super.key});
@@ -325,12 +340,22 @@ class _MaskToolbarState extends State<MaskToolbar> {
 
   Future<void> _loadMask(BuildContext context, Img2ImgNotifier notifier) async {
     final result = await pickCustomFiles(
-      allowedExtensions: ['png', 'jpg', 'jpeg'],
+      allowedExtensions: ['png', 'jpg', 'jpeg', 'webp'],
     );
     if (result == null || result.files.isEmpty) return;
 
-    final bytes = await readPickedFileBytes(result.files.first);
+    var bytes = await readPickedFileBytes(result.files.first);
     if (bytes == null) return;
+    // A loaded mask is sent to NovelAI byte for byte, so WebP becomes PNG.
+    if (ImageFormat.detect(bytes) == ImageFormat.webp) {
+      bytes = await compute<Uint8List, Uint8List?>(webpMaskToPng, bytes);
+      if (bytes == null) {
+        if (context.mounted) {
+          showErrorSnackBar(context, context.l.maskLoadFailed);
+        }
+        return;
+      }
+    }
     notifier.loadMask(bytes);
   }
 }

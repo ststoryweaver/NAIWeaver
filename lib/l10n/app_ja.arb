@@ -1029,6 +1029,7 @@
   "@opusUsagePurchasedPercent": { "placeholders": { "percent": { "type": "String" } } },
   "defaultsScaleTooltip": "スケールをNovelAIの既定値（{scale}）に戻します。ステップ数とサンプラーはMediumで固定です。",
   "@defaultsScaleTooltip": { "placeholders": { "scale": { "type": "String" } } },
+  "maskLoadFailed": "マスク画像を読み込めませんでした",
   "mainRefreshAnlas": "Anlasを更新",
   "enhanceSettingsTooltip": "設定",
   "directorToolsSettingsTooltip": "設定",

@@ -3210,6 +3210,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get maskLoadFailed => 'Could not read that mask image';
+
+  @override
   String get mainRefreshAnlas => 'Refresh Anlas';
 
   @override

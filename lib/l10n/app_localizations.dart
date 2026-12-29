@@ -5899,6 +5899,12 @@ abstract class AppLocalizations {
   /// **'Reset scale to NovelAI\'s default ({scale}). Medium fixes steps and sampler.'**
   String defaultsScaleTooltip(String scale);
 
+  /// No description provided for @maskLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read that mask image'**
+  String get maskLoadFailed;
+
   /// No description provided for @mainRefreshAnlas.
   ///
   /// In en, this message translates to:

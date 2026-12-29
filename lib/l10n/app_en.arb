@@ -1107,6 +1107,7 @@
   "@opusUsagePurchasedPercent": { "placeholders": { "percent": { "type": "String" } } },
   "defaultsScaleTooltip": "Reset scale to NovelAI's default ({scale}). Medium fixes steps and sampler.",
   "@defaultsScaleTooltip": { "placeholders": { "scale": { "type": "String" } } },
+  "maskLoadFailed": "Could not read that mask image",
   "mainRefreshAnlas": "Refresh Anlas",
   "enhanceSettingsTooltip": "Settings",
   "directorToolsSettingsTooltip": "Settings",

@@ -1099,6 +1099,7 @@
   "@opusUsagePurchasedPercent": { "placeholders": { "percent": { "type": "String" } } },
   "defaultsScaleTooltip": "将缩放重置为 NovelAI 的默认值（{scale}）。步数和采样器在 Medium 下固定。",
   "@defaultsScaleTooltip": { "placeholders": { "scale": { "type": "String" } } },
+  "maskLoadFailed": "无法读取该蒙版图片",
   "mainRefreshAnlas": "刷新资源",
   "enhanceSettingsTooltip": "设置",
   "directorToolsSettingsTooltip": "设置",
