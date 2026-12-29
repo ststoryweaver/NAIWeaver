@@ -164,38 +164,44 @@ class TagSourceService {
     _loaded = true;
   }
 
-  Future<void> _saveManifest() async {
+  Future<bool> _saveManifest() async {
     try {
       await KvStore.writeString(
         path: _manifestPath,
         prefsKey: _prefsManifest,
         value: jsonEncode(_sources.map((s) => s.toJson()).toList()),
       );
+      return true;
     } catch (e) {
       debugPrint('Error saving tag source manifest: $e');
+      return false;
     }
   }
 
-  Future<void> _saveSource(String id) async {
+  Future<bool> _saveSource(String id) async {
     final src = byId(id);
-    if (src == null) return;
+    if (src == null) return false;
     try {
       final encoded = await compute(TagSourceBundle.encode, TagSourceBundle(source: src, tags: tagsOf(id)));
       await KvStore.writeString(path: _sourcePath(id), prefsKey: _prefsSource(id), value: encoded);
+      return true;
     } catch (e) {
       debugPrint('Error saving tag source $id: $e');
+      return false;
     }
   }
 
-  Future<void> _saveUserState() async {
+  Future<bool> _saveUserState() async {
     try {
       final map = <String, dynamic>{};
       for (final e in _userState.entries) {
         if (!e.value.isEmpty) map[e.key] = e.value.toJson();
       }
       await KvStore.writeString(path: _userStatePath, prefsKey: _prefsUserState, value: jsonEncode(map));
+      return true;
     } catch (e) {
       debugPrint('Error saving tag user state: $e');
+      return false;
     }
   }
 
@@ -203,7 +209,8 @@ class TagSourceService {
 
   /// Adds a new source, or replaces the tags (and metadata) of an existing
   /// one with the same id. New sources go to the end of the priority order.
-  Future<void> put(TagSource source, List<DanbooruTag> tags) async {
+  /// False when it could not be stored.
+  Future<bool> put(TagSource source, List<DanbooruTag> tags) async {
     final stamped = tags.map((t) => t.sourceId == source.id ? t : t.copyWith(sourceId: () => source.id)).toList();
     final record = source.copyWith(tagCount: stamped.length);
     final i = _sources.indexWhere((s) => s.id == record.id);
@@ -213,8 +220,8 @@ class TagSourceService {
       _sources.add(record);
     }
     _tags[record.id] = stamped;
-    await _saveSource(record.id);
-    await _saveManifest();
+    final savedTags = await _saveSource(record.id);
+    return await _saveManifest() && savedTags;
   }
 
   Future<void> remove(String id) async {
@@ -279,7 +286,7 @@ class TagSourceService {
 
   /// Merges favourites carried by an imported bundle into the sidecar. Only
   /// sets flags (never clears one the user has here) and ignores examples.
-  Future<void> mergeUserState(Map<String, TagUserState> state) async {
+  Future<bool> mergeUserState(Map<String, TagUserState> state) async {
     var changed = false;
     for (final e in state.entries) {
       if (!e.value.favorite) continue;
@@ -288,7 +295,7 @@ class TagSourceService {
       _userState[k] = (_userState[k] ?? const TagUserState()).copyWith(favorite: true);
       changed = true;
     }
-    if (changed) await _saveUserState();
+    return changed ? _saveUserState() : true;
   }
 
   // ── Per-tag user state (imported tags only) ──────────────────────────

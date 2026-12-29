@@ -206,7 +206,8 @@ class ThemeNotifier extends ChangeNotifier {
   // — Import user themes from a backup pack —
   /// Merges imported themes into the user-theme list, keyed by id. Always
   /// forces [isBuiltIn] false so a pack can never spoof a built-in theme.
-  Future<void> addOrReplaceUserThemes(List<AppThemeConfig> themes) async {
+  /// False when they could not be stored.
+  Future<bool> addOrReplaceUserThemes(List<AppThemeConfig> themes) async {
     for (final incoming in themes) {
       final theme = incoming.copyWith(isBuiltIn: false);
       final idx = _userThemes.indexWhere((t) => t.id == theme.id);
@@ -216,8 +217,9 @@ class ThemeNotifier extends ChangeNotifier {
         _userThemes.add(theme);
       }
     }
-    await _persist();
+    final saved = await _persist();
     notifyListeners();
+    return saved;
   }
 
   // — Update an existing user theme —
@@ -281,11 +283,12 @@ class ThemeNotifier extends ChangeNotifier {
   }
 
   // — Persistence —
-  Future<void> _persist() async {
+  /// Whether the user themes were stored.
+  Future<bool> _persist() async {
     await _prefs.setActiveThemeId(_activeConfig.id);
     await _prefs.setActiveThemeJson(_activeConfig.toJsonString());
     final userJson = jsonEncode(_userThemes.map((t) => t.toJson()).toList());
-    await _prefs.setUserThemes(userJson);
+    return _prefs.setUserThemes(userJson);
   }
 
   // — Build ThemeData from config —

@@ -140,9 +140,8 @@ class PreferencesService {
 
   String get userThemes => _prefs.getString(_keyUserThemes) ?? '';
 
-  Future<void> setUserThemes(String value) async {
-    await _prefs.setString(_keyUserThemes, value);
-  }
+  Future<bool> setUserThemes(String value) =>
+      _prefs.setString(_keyUserThemes, value);
 
   // — Tools Hub —
 
@@ -487,9 +486,8 @@ class PreferencesService {
   String get characterPresets =>
       _prefs.getString(_keyCharacterPresets) ?? '';
 
-  Future<void> setCharacterPresets(String value) async {
-    await _prefs.setString(_keyCharacterPresets, value);
-  }
+  Future<bool> setCharacterPresets(String value) =>
+      _prefs.setString(_keyCharacterPresets, value);
 
   // — Tooltips —
 
@@ -689,25 +687,33 @@ class PreferencesService {
 
   /// Restores allowlisted settings from a backup pack. Keys not on the
   /// allowlist are ignored, and values are written by their runtime type.
-  Future<void> importSettings(Map<String, Object> data) async {
+  /// False when any of them could not be stored; the others still are.
+  Future<bool> importSettings(Map<String, Object> data) async {
+    var ok = true;
     for (final entry in data.entries) {
       if (!_exportableSettingKeys.contains(entry.key)) continue;
       final key = entry.key;
       final value = entry.value;
-      if (_doubleSettingKeys.contains(key) && value is num) {
-        await _prefs.setDouble(key, value.toDouble());
-      } else if (value is bool) {
-        await _prefs.setBool(key, value);
-      } else if (value is int) {
-        await _prefs.setInt(key, value);
-      } else if (value is double) {
-        await _prefs.setDouble(key, value);
-      } else if (value is String) {
-        await _prefs.setString(key, value);
-      } else if (value is List) {
-        await _prefs.setStringList(key, value.cast<String>());
+      try {
+        if (_doubleSettingKeys.contains(key) && value is num) {
+          ok &= await _prefs.setDouble(key, value.toDouble());
+        } else if (value is bool) {
+          ok &= await _prefs.setBool(key, value);
+        } else if (value is int) {
+          ok &= await _prefs.setInt(key, value);
+        } else if (value is double) {
+          ok &= await _prefs.setDouble(key, value);
+        } else if (value is String) {
+          ok &= await _prefs.setString(key, value);
+        } else if (value is List) {
+          ok &= await _prefs.setStringList(key, value.cast<String>());
+        }
+      } catch (e) {
+        debugPrint('Could not import setting $key: $e');
+        ok = false;
       }
     }
+    return ok;
   }
 
   // — Delegating getters for backward compatibility —
@@ -726,7 +732,7 @@ class PreferencesService {
   String get demoNegativePrefix => gallery.demoNegativePrefix;
   Future<void> setDemoNegativePrefix(String value) => gallery.setDemoNegativePrefix(value);
   String get galleryAlbums => gallery.albums;
-  Future<void> setGalleryAlbums(String value) => gallery.setAlbums(value);
+  Future<bool> setGalleryAlbums(String value) => gallery.setAlbums(value);
   int? get galleryGridColumns => gallery.gridColumns;
   Future<void> setGalleryGridColumns(int value) => gallery.setGridColumns(value);
   String? get defaultSaveAlbumId => gallery.defaultSaveAlbumId;

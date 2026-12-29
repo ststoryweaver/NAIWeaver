@@ -172,9 +172,9 @@ class CharacterManager {
     }
   }
 
-  Future<void> persistPresets(List<CharacterPreset> presets) async {
+  Future<bool> persistPresets(List<CharacterPreset> presets) async {
     final json =
         jsonEncode(presets.map((p) => p.toJson()).toList());
-    await _prefs.setCharacterPresets(json);
+    return _prefs.setCharacterPresets(json);
   }
 }

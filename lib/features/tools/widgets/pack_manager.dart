@@ -1,8 +1,8 @@
 import 'dart:io';
-import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import '../../../core/utils/file_picker_helper.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import '../../../core/utils/image_utils.dart';
+import 'package:flutter/foundation.dart' show ValueListenable, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
@@ -35,6 +35,8 @@ class PackManager extends StatefulWidget {
 }
 
 class _PackManagerState extends State<PackManager> {
+  bool _reading = false;
+
   @override
   Widget build(BuildContext context) {
     final t = context.t;
@@ -171,36 +173,137 @@ class _PackManagerState extends State<PackManager> {
   }
 
   Future<void> _importPack(BuildContext context) async {
-    final result = await pickCustomFiles(
-      allowedExtensions: ['vpack'],
-      withData: true,
-    );
-    if (result == null || result.files.isEmpty) return;
+    if (_reading) return;
+    _reading = true;
 
-    final fileBytes = result.files.single.bytes;
-    Uint8List bytes;
-    if (fileBytes != null) {
-      bytes = fileBytes;
-    } else {
-      final path = result.files.single.path;
-      if (path == null) return;
-      bytes = await File(path).readAsBytes();
+    // Null while the size of the job is unknown (Android copying the file).
+    final progress = ValueNotifier<double?>(null);
+    final navigator = Navigator.of(context, rootNavigator: true);
+    DialogRoute<void>? progressRoute;
+    void showReading() {
+      // The picker keeps the last loading callback, so later picks anywhere in
+      // the app still call this one; _reading keeps those from showing it.
+      if (!_reading || progressRoute != null || !context.mounted) return;
+      progressRoute = DialogRoute<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => PackReadingDialog(progress: progress),
+      );
+      navigator.push(progressRoute!);
     }
 
-    PackContents contents;
+    String? path;
+    PackContents? contents;
+    String? error;
     try {
-      contents = PackService.importPack(bytes);
-    } catch (e) {
-      if (context.mounted) {
-        showErrorSnackBar(context, context.l.packFailedRead(e.toString()));
+      // No withData: on Android that loads the whole file onto the Java heap,
+      // and a pack of a few hundred MB kills the app there.
+      final result = await pickCustomFiles(
+        allowedExtensions: ['vpack'],
+        onRejected: (files) {
+          if (context.mounted) error = context.l.packWrongType(files.first.name);
+        },
+        onFileLoading: (status) {
+          if (status == FilePickerStatus.picking) showReading();
+        },
+      );
+      if (result != null && result.files.isNotEmpty && context.mounted) {
+        final file = result.files.single;
+        final bytes = file.bytes;
+        path = kIsWeb ? null : file.path;
+        final unreadable = context.l.packUnreadable(file.name);
+        showReading();
+        try {
+          if (path != null) {
+            contents = await PackService.importPackFile(path,
+                onProgress: (value) => progress.value = value);
+          } else if (bytes != null) {
+            // Web: parsing blocks, so let the dialog paint first.
+            await Future<void>.delayed(const Duration(milliseconds: 50));
+            contents = PackService.importPack(bytes);
+          } else {
+            error = unreadable;
+          }
+        } on PackFormatException catch (e) {
+          debugPrint('Pack import: $e');
+          error = unreadable;
+        }
       }
-      return;
+    } catch (e) {
+      if (context.mounted) error = context.l.packFailedRead(e.toString());
+    } finally {
+      _reading = false;
+      final route = progressRoute;
+      if (route != null && route.isActive) navigator.removeRoute(route);
+      if (path != null) await _discardPickerCopy(path);
     }
 
     if (!context.mounted) return;
-    showDialog(
-      context: context,
-      builder: (ctx) => _ImportDialog(contents: contents),
+    final loaded = contents;
+    if (error != null) {
+      showErrorSnackBar(context, error!);
+    } else if (loaded != null) {
+      showDialog(
+        context: context,
+        builder: (ctx) => _ImportDialog(contents: loaded),
+      );
+    }
+  }
+
+  /// Android hands over a copy in the app's cache, which would otherwise keep
+  /// a pack's worth of storage in use until the cache is cleared.
+  Future<void> _discardPickerCopy(String path) async {
+    if (!Platform.isAndroid || !path.contains('/cache/file_picker/')) return;
+    try {
+      await File(path).delete();
+    } catch (_) {
+      // Only a cache file; Android clears it when space runs low.
+    }
+  }
+}
+
+/// Shown while a pack is copied and read. Closed by the import, not the user.
+@visibleForTesting
+class PackReadingDialog extends StatelessWidget {
+  /// 0-1, or null while indeterminate.
+  final ValueListenable<double?> progress;
+
+  const PackReadingDialog({super.key, required this.progress});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final l = context.l;
+    final mobile = isMobile(context);
+    return PopScope(
+      canPop: false,
+      child: AlertDialog(
+        backgroundColor: t.surfaceHigh,
+        title: Text(l.packReadingTitle, style: TextStyle(fontSize: t.fontSize(mobile ? 14 : 10), letterSpacing: 2, color: t.textSecondary, fontWeight: FontWeight.w900)),
+        content: SizedBox(
+          width: mobile ? double.maxFinite : 320,
+          child: ValueListenableBuilder<double?>(
+            valueListenable: progress,
+            builder: (_, value, _) => Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                LinearProgressIndicator(
+                  value: value,
+                  semanticsLabel: l.packReadingTitle,
+                  backgroundColor: t.borderSubtle,
+                  color: t.accentSuccess,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  value == null ? l.packReadingHint : '${(value * 100).floor()}%',
+                  style: TextStyle(color: t.textSecondary, fontSize: t.fontSize(mobile ? 12 : 10)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -799,6 +902,7 @@ class _ImportDialogState extends State<_ImportDialog> {
 
   Future<void> _import() async {
     setState(() => _importing = true);
+    final l = context.l;
 
     try {
       final gen = context.read<GenerationNotifier>();
@@ -811,58 +915,115 @@ class _ImportDialogState extends State<_ImportDialog> {
       final prefs = context.read<PreferencesService>();
       final tagLibrary = context.read<TagLibraryNotifier>();
 
+      // A part that can't be stored doesn't stop the others; it is named in the
+      // final message instead.
+      final notImported = <String>[];
+      var anyImported = false;
+      Future<bool> stored(String what, Future<bool> Function() store) async {
+        var ok = false;
+        try {
+          ok = await store();
+        } catch (e) {
+          debugPrint('Pack import: $what: $e');
+        }
+        anyImported |= ok;
+        return ok;
+      }
+
+      Future<bool> part(String notStored, Future<bool> Function() store) async {
+        final ok = await stored(notStored, store);
+        if (!ok) notImported.add(notStored);
+        return ok;
+      }
+
+      /// Entries stored one by one: names those that failed.
+      Future<void> entries(String Function(int done, int total) label,
+          List<(String, Future<bool> Function())> stores) async {
+        final failed = [
+          for (final (name, store) in stores)
+            if (!await stored(name, store)) name
+        ];
+        if (failed.isEmpty) return;
+        notImported.add('${label(stores.length - failed.length, stores.length)}'
+            ': ${failed.join(', ')}');
+      }
+
       // Import presets (replace existing by name)
       if (_selectedPresets.isNotEmpty) {
-        final existing = await PresetStorage.loadPresets(gen.presetsFilePath);
-        for (final i in _selectedPresets) {
-          final preset = widget.contents.presets[i];
-          final existingIndex = existing.indexWhere((p) => p.name == preset.name);
-          if (existingIndex >= 0) {
-            existing[existingIndex] = preset;
-          } else {
-            existing.add(preset);
+        await part(l.packPresetsSection(0, _selectedPresets.length), () async {
+          final existing = await PresetStorage.loadPresets(gen.presetsFilePath);
+          for (final i in _selectedPresets) {
+            final preset = widget.contents.presets[i];
+            final existingIndex = existing.indexWhere((p) => p.name == preset.name);
+            if (existingIndex >= 0) {
+              existing[existingIndex] = preset;
+            } else {
+              existing.add(preset);
+            }
           }
-        }
-        await PresetStorage.savePresets(gen.presetsFilePath, existing);
+          return PresetStorage.savePresets(gen.presetsFilePath, existing);
+        });
       }
 
       // Import styles (replace existing by name)
       if (_selectedStyles.isNotEmpty) {
-        final existing = await StyleStorage.loadStyles(gen.stylesFilePath);
-        for (final i in _selectedStyles) {
-          final style = widget.contents.styles[i];
-          final existingIndex = existing.indexWhere((s) => s.name == style.name);
-          if (existingIndex >= 0) {
-            existing[existingIndex] = style;
-          } else {
-            existing.add(style);
+        await part(l.packStylesSection(0, _selectedStyles.length), () async {
+          final existing = await StyleStorage.loadStyles(gen.stylesFilePath);
+          for (final i in _selectedStyles) {
+            final style = widget.contents.styles[i];
+            final existingIndex = existing.indexWhere((s) => s.name == style.name);
+            if (existingIndex >= 0) {
+              existing[existingIndex] = style;
+            } else {
+              existing.add(style);
+            }
           }
-        }
-        await StyleStorage.saveStyles(gen.stylesFilePath, existing);
+          return StyleStorage.saveStyles(gen.stylesFilePath, existing);
+        });
       }
 
       // Import wildcards (overwrite existing files)
       if (_selectedWildcards.isNotEmpty) {
-        for (final key in _selectedWildcards) {
-          final content = widget.contents.wildcards[key]!;
-          final targetPath = p.join(wildcard.wildcardDir, key);
-          await File(targetPath).writeAsString(content);
+        await entries(l.packWildcardsSection, [
+          for (final key in _selectedWildcards)
+            (
+              p.basenameWithoutExtension(key),
+              () async {
+                await File(p.join(wildcard.wildcardDir, key))
+                    .writeAsString(widget.contents.wildcards[key]!);
+                return true;
+              }
+            ),
+        ]);
+        try {
+          await wildcard.wildcardService.refresh();
+          await wildcard.refreshFiles();
+        } catch (e) {
+          debugPrint('Pack import: refreshing wildcards: $e');
         }
-        await wildcard.wildcardService.refresh();
-        await wildcard.refreshFiles();
       }
 
       // Import saved references (replace existing by name)
       if (_selectedSavedRefs.isNotEmpty || _selectedSavedVibes.isNotEmpty) {
-        final ok = await referenceLibrary.importEntries(
-          refs: [for (final i in _selectedSavedRefs) widget.contents.savedRefs[i]],
-          vibes: [
-            for (final i in _selectedSavedVibes) widget.contents.savedVibes[i]
-          ],
-        );
-        // Refused only when the stored library is unreadable; fail loudly
-        // rather than report a successful import that was never saved.
-        if (!ok) throw StateError(referenceLibrary.loadError.toString());
+        final names = [
+          if (_selectedSavedRefs.isNotEmpty)
+            l.packSavedRefsSection(0, _selectedSavedRefs.length),
+          if (_selectedSavedVibes.isNotEmpty)
+            l.packSavedVibesSection(0, _selectedSavedVibes.length),
+        ];
+        await part(names.join(', '), () async {
+          // Refused when the stored library is unreadable.
+          final accepted = await referenceLibrary.importEntries(
+            refs: [for (final i in _selectedSavedRefs) widget.contents.savedRefs[i]],
+            vibes: [
+              for (final i in _selectedSavedVibes) widget.contents.savedVibes[i]
+            ],
+          );
+          if (!accepted) return false;
+          // The library writes in the background.
+          await referenceLibrary.flush();
+          return referenceLibrary.saveError == null;
+        });
       }
 
       // Import character presets (merge by id)
@@ -870,43 +1031,61 @@ class _ImportDialogState extends State<_ImportDialog> {
         final selected = _selectedCharacterPresets
             .map((i) => widget.contents.characterPresets[i])
             .toList();
-        await gen.importCharacterPresets(selected);
+        await part(l.packCharacterPresetsSection(0, selected.length),
+            () => gen.importCharacterPresets(selected));
       }
 
       // Import user themes (merge by id)
       if (_selectedThemes.isNotEmpty) {
         final selected =
             _selectedThemes.map((i) => widget.contents.userThemes[i]).toList();
-        await themeNotifier.addOrReplaceUserThemes(selected);
+        await part(l.packThemesSection(0, selected.length),
+            () => themeNotifier.addOrReplaceUserThemes(selected));
       }
 
       // Import gallery albums (merge by id, union membership)
       if (_selectedAlbums.isNotEmpty) {
         final selected =
             _selectedAlbums.map((i) => widget.contents.galleryAlbums[i]).toList();
-        await galleryNotifier.importAlbums(selected);
+        await part(l.packAlbumsSection(0, selected.length),
+            () => galleryNotifier.importAlbums(selected));
       }
 
       // Import tag lists (replace by id — a re-imported pack updates in place)
-      for (final i in _selectedTagSources) {
-        await tagLibrary.importBundle(widget.contents.tagSources[i]);
-      }
+      await entries(l.packTagSourcesSection, [
+        for (final i in _selectedTagSources)
+          (
+            widget.contents.tagSources[i].source.name,
+            () => tagLibrary.importBundle(widget.contents.tagSources[i])
+          ),
+      ]);
 
       // Import allowlisted app/jukebox settings blob
+      var needsRestart = false;
       if (_includeSettings && widget.contents.settings.isNotEmpty) {
-        await prefs.importSettings(widget.contents.settings);
+        needsRestart = await part(l.packSettingsItem,
+            () => prefs.importSettings(widget.contents.settings));
       }
 
       // Refresh generation notifier to pick up new presets/styles
       gen.reloadPresetsAndStyles();
 
-      if (mounted) {
+      if (!mounted) return;
+      // Settings and themes are snapshotted into notifiers at startup, so
+      // those categories fully apply on next launch — tell the user.
+      if (notImported.isEmpty) {
         Navigator.pop(context);
-        // Settings and themes are snapshotted into notifiers at startup, so
-        // those categories fully apply on next launch — tell the user.
-        final needsRestart = _includeSettings && widget.contents.settings.isNotEmpty;
         showAppSnackBar(context,
-            needsRestart ? context.l.packImportRestartHint : context.l.packImportSuccess);
+            needsRestart ? l.packImportRestartHint : l.packImportSuccess);
+      } else {
+        // The dialog stays open for another try.
+        final parts = notImported.join('; ');
+        showErrorSnackBar(
+            context,
+            [
+              anyImported ? l.packImportPartial(parts) : l.packImportFailed(parts),
+              if (needsRestart) l.packImportRestartHint,
+            ].join('\n'));
       }
     } catch (e) {
       if (mounted) {
@@ -955,7 +1134,7 @@ class _GalleryExportDialogState extends State<_GalleryExportDialog> {
       if (!_selectedAlbumIds.contains(album.id)) continue;
       for (final item in items) {
         if (album.imageBasenames.contains(item.basename)) {
-          counted.add(item.basename);
+          counted.add(item.file.path);
         }
       }
     }
@@ -968,7 +1147,7 @@ class _GalleryExportDialogState extends State<_GalleryExportDialog> {
       }
       for (final item in items) {
         if (!allAlbumBasenames.contains(item.basename)) {
-          counted.add(item.basename);
+          counted.add(item.file.path);
         }
       }
     }
@@ -1105,29 +1284,39 @@ class _GalleryExportDialogState extends State<_GalleryExportDialog> {
     try {
       final gallery = context.read<GalleryNotifier>();
 
-      final zipBytes = await PackService.exportGalleryZip(
-        albums: gallery.albums,
-        allItems: gallery.items,
+      final zip = await PackService.exportGalleryZip(
+        albums: gallery.visibleAlbums,
+        allItems: gallery.visibleItems,
         selectedAlbumIds: _selectedAlbumIds,
         includeUnsorted: _includeUnsorted,
         stripMeta: _stripMetadata,
         favoritesOnly: _favoritesOnly,
       );
+      final notStripped =
+          '${const MetadataStripException()}: ${zip.notStripped.join(', ')}';
+      if (zip.imageCount == 0 && zip.notStripped.isNotEmpty) {
+        if (mounted) {
+          showErrorSnackBar(context, context.l.packExportFailed(notStripped));
+        }
+        return;
+      }
 
       final savePath = await FilePicker.platform.saveFile(
         dialogTitle: exportDialogTitle,
         fileName: 'gallery_export.zip',
-        bytes: zipBytes,
+        bytes: zip.bytes,
       );
 
       if (savePath != null) {
         if (kIsWeb || !Platform.isAndroid) {
-          await File(savePath).writeAsBytes(zipBytes);
+          await File(savePath).writeAsBytes(zip.bytes);
         }
         if (mounted) {
           Navigator.pop(context);
-          final count = _countImages(gallery);
-          showAppSnackBar(context, context.l.packExportedToZip(count));
+          showAppSnackBar(context, context.l.packExportedToZip(zip.imageCount));
+          if (zip.notStripped.isNotEmpty) {
+            showErrorSnackBar(context, context.l.packExportFailed(notStripped));
+          }
         }
       }
     } catch (e) {

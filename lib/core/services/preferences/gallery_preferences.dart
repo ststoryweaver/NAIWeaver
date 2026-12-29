@@ -81,9 +81,7 @@ class GalleryPreferences {
 
   String get albums => _prefs.getString(_kAlbums) ?? '';
 
-  Future<void> setAlbums(String value) async {
-    await _prefs.setString(_kAlbums, value);
-  }
+  Future<bool> setAlbums(String value) => _prefs.setString(_kAlbums, value);
 
   // — Grid Columns —
 

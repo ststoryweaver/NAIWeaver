@@ -347,22 +347,25 @@ class TagLibraryNotifier extends ChangeNotifier {
   TagSourceService? get sources => tagService.sourceService;
 
   /// Adds or replaces an imported list and re-merges autocomplete.
-  Future<void> importSource(TagSource source, List<DanbooruTag> tags) async {
+  Future<bool> importSource(TagSource source, List<DanbooruTag> tags) async {
     final s = sources;
-    if (s == null) return;
-    await s.put(source, tags);
+    if (s == null) return false;
+    final saved = await s.put(source, tags);
     tagService.refreshSources();
     _refreshTags();
+    return saved;
   }
 
   /// Imports a bundle (pack or per-source export): its tags, then the
-  /// favourites it carries into the sidecar.
-  Future<void> importBundle(TagSourceBundle bundle) async {
-    await importSource(bundle.source, bundle.tags);
+  /// favourites it carries into the sidecar. False when part of it could not
+  /// be stored.
+  Future<bool> importBundle(TagSourceBundle bundle) async {
+    var saved = await importSource(bundle.source, bundle.tags);
     if (bundle.userState.isNotEmpty) {
-      await sources?.mergeUserState(bundle.userState);
+      saved &= await sources?.mergeUserState(bundle.userState) ?? false;
       _refreshTags();
     }
+    return saved;
   }
 
   Future<void> removeSource(String id) async {

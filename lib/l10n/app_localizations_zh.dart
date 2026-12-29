@@ -1469,8 +1469,29 @@ class AppLocalizationsZh extends AppLocalizations {
   String get packImportSuccess => '包导入成功';
 
   @override
+  String packWrongType(String name) {
+    return '“$name”不是 .vpack 文件。请选择文件名以 .vpack 结尾的文件。';
+  }
+
+  @override
+  String packUnreadable(String name) {
+    return '无法读取“$name”。它不是 NAIWeaver 资源包，或者文件已损坏或不完整。';
+  }
+
+  @override
+  String get packReadingTitle => '正在读取资源包';
+
+  @override
+  String get packReadingHint => '正在打开文件，较大的资源包需要一些时间。';
+
+  @override
   String packImportFailed(String error) {
     return '导入失败：$error';
+  }
+
+  @override
+  String packImportPartial(String parts) {
+    return '未导入：$parts。其余内容已导入。';
   }
 
   @override

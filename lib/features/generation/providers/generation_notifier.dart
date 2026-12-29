@@ -1155,8 +1155,9 @@ class GenerationNotifier extends ChangeNotifier {
   }
 
   /// Merges imported character presets (from a backup pack) into the current
-  /// set, keyed by id, and persists. Used by the pack importer.
-  Future<void> importCharacterPresets(List<CharacterPreset> incoming) async {
+  /// set, keyed by id, and persists. Used by the pack importer. False when they
+  /// could not be stored.
+  Future<bool> importCharacterPresets(List<CharacterPreset> incoming) async {
     final merged = List<CharacterPreset>.from(_state.characterPresets);
     for (final preset in incoming) {
       final idx = merged.indexWhere((p) => p.id == preset.id);
@@ -1168,7 +1169,7 @@ class GenerationNotifier extends ChangeNotifier {
     }
     _state = _state.copyWith(characterPresets: merged);
     notifyListeners();
-    await _characterManager.persistPresets(merged);
+    return _characterManager.persistPresets(merged);
   }
 
   void applyCharacterPreset(int charIndex, CharacterPreset preset) {

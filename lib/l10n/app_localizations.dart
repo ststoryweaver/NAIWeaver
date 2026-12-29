@@ -2812,11 +2812,41 @@ abstract class AppLocalizations {
   /// **'Pack imported successfully'**
   String get packImportSuccess;
 
+  /// No description provided for @packWrongType.
+  ///
+  /// In en, this message translates to:
+  /// **'\"{name}\" is not a .vpack file. Pick a file whose name ends in .vpack.'**
+  String packWrongType(String name);
+
+  /// No description provided for @packUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'\"{name}\" could not be read. It is not a NAIWeaver pack, or the file is damaged or incomplete.'**
+  String packUnreadable(String name);
+
+  /// No description provided for @packReadingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'READING PACK'**
+  String get packReadingTitle;
+
+  /// No description provided for @packReadingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening the file. Large packs can take a moment.'**
+  String get packReadingHint;
+
   /// No description provided for @packImportFailed.
   ///
   /// In en, this message translates to:
   /// **'Import failed: {error}'**
   String packImportFailed(String error);
+
+  /// No description provided for @packImportPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Not imported: {parts}. The rest was imported.'**
+  String packImportPartial(String parts);
 
   /// No description provided for @packExportGalleryTitle.
   ///

@@ -1476,8 +1476,29 @@ class AppLocalizationsJa extends AppLocalizations {
   String get packImportSuccess => 'パックをインポートしました';
 
   @override
+  String packWrongType(String name) {
+    return '「$name」は.vpackファイルではありません。名前が.vpackで終わるファイルを選んでください。';
+  }
+
+  @override
+  String packUnreadable(String name) {
+    return '「$name」を読み込めませんでした。NAIWeaverパックではないか、ファイルが破損しているか不完全です。';
+  }
+
+  @override
+  String get packReadingTitle => 'パックを読み込み中';
+
+  @override
+  String get packReadingHint => 'ファイルを開いています。大きなパックは少し時間がかかります。';
+
+  @override
   String packImportFailed(String error) {
     return 'インポートに失敗しました: $error';
+  }
+
+  @override
+  String packImportPartial(String parts) {
+    return 'インポートできなかったもの: $parts。残りはインポートしました。';
   }
 
   @override

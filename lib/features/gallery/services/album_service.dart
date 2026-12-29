@@ -27,10 +27,8 @@ class AlbumService {
     }
   }
 
-  Future<void> _saveAlbums() async {
-    await _prefs
-        .setGalleryAlbums(json.encode(_albums.map((a) => a.toJson()).toList()));
-  }
+  Future<bool> _saveAlbums() => _prefs
+      .setGalleryAlbums(json.encode(_albums.map((a) => a.toJson()).toList()));
 
   void createAlbum(String name) {
     final album = GalleryAlbum(
@@ -55,8 +53,9 @@ class AlbumService {
 
   /// Merges imported albums into the existing set, keyed by id. On an id match
   /// the image membership is unioned (additive and self-healing) rather than
-  /// overwritten, so a restore never drops locally-added images.
-  Future<void> addOrReplaceAlbums(List<GalleryAlbum> incoming) async {
+  /// overwritten, so a restore never drops locally-added images. False when
+  /// the result could not be stored.
+  Future<bool> addOrReplaceAlbums(List<GalleryAlbum> incoming) async {
     for (final album in incoming) {
       final idx = _albums.indexWhere((a) => a.id == album.id);
       if (idx >= 0) {
@@ -70,7 +69,7 @@ class AlbumService {
         _albums.add(album);
       }
     }
-    await _saveAlbums();
+    return _saveAlbums();
   }
 
   void renameAlbum(String id, String newName) {

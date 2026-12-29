@@ -895,9 +895,11 @@ class GalleryNotifier extends ChangeNotifier {
   }
 
   /// Merges imported albums (from a backup pack) into the gallery, keyed by id.
-  Future<void> importAlbums(List<GalleryAlbum> albums) async {
-    await _albumService.addOrReplaceAlbums(albums);
+  /// False when they could not be stored.
+  Future<bool> importAlbums(List<GalleryAlbum> albums) async {
+    final saved = await _albumService.addOrReplaceAlbums(albums);
     notifyListeners();
+    return saved;
   }
 
   void reorderAlbum(int oldIndex, int newIndex) {
