@@ -111,6 +111,14 @@ class CanvasGalleryService {
     return File('$base.canvas.json').existsSync();
   }
 
+  static final _layerSidecar =
+      RegExp(r'.\.canvas\.layer_[A-Za-z0-9_-]+\.png$', caseSensitive: false);
+
+  /// Whether [path] is named like an image layer sidecar. Matches the whole
+  /// shape, since a prompt-based filename may contain ".canvas." too.
+  static bool isLayerSidecar(String path) =>
+      _layerSidecar.hasMatch(p.basename(path));
+
   /// Delete sidecar files alongside the given PNG (if they exist).
   static Future<void> deleteSidecars(String pngPath) async {
     if (kIsWeb) return;

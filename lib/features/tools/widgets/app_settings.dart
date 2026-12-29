@@ -869,6 +869,7 @@ class _AppSettingsState extends State<AppSettings> {
             onProgress: (done, total) => progress.value = (done, total),
             shouldCancel: () => cancelRequested,
             onSourceFileRemoved: (path) => FileImage(File(path)).evict(),
+            onRenamed: gallery.approveRenamed,
           );
     } catch (e) {
       // A thrown run (not a per-file failure) must still close the progress

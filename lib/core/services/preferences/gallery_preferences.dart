@@ -8,6 +8,7 @@ class GalleryPreferences {
   // — Key constants —
   static const String _kFavorites = 'gallery_favorites';
   static const String _kDemoSafe = 'gallery_demo_safe';
+  static const String _kGuestList = 'gallery_guest_list';
   static const String _kDemoMode = 'demo_mode_active';
   static const String _kDemoPositivePrefix = 'demo_positive_prefix';
   static const String _kDemoNegativePrefix = 'demo_negative_prefix';
@@ -30,11 +31,24 @@ class GalleryPreferences {
 
   // — Demo Safe —
 
-  Set<String> get demoSafe =>
-      (_prefs.getStringList(_kDemoSafe) ?? []).toSet();
+  /// Names only, for versions up to 0.9.7. What is approved is in [guestList].
+  Set<String> get demoSafe {
+    try {
+      return (_prefs.getStringList(_kDemoSafe) ?? []).toSet();
+    } catch (_) {
+      return {};
+    }
+  }
 
   Future<void> setDemoSafe(Set<String> value) async {
     await _prefs.setStringList(_kDemoSafe, value.toList());
+  }
+
+  /// The Guest List as JSON (see `GuestList`). Throws if it is no text.
+  String? get guestList => _prefs.getString(_kGuestList);
+
+  Future<void> setGuestList(String value) async {
+    await _prefs.setString(_kGuestList, value);
   }
 
   // — Demo Mode —
