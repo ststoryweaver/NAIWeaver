@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:local_auth/local_auth.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
@@ -48,6 +49,9 @@ class _AppSettingsState extends State<AppSettings> {
   bool _isObscured = true;
   bool _isCheckingUpdate = false;
 
+  /// This build, for the version row. Null until known.
+  PackageInfo? _packageInfo;
+
   /// App-files dirs on removable volumes (SD cards), e.g.
   /// `/storage/1234-ABCD/Android/data/dev.naiweaver.app/files`.
   /// Empty everywhere except Android with a card inserted.
@@ -64,6 +68,16 @@ class _AppSettingsState extends State<AppSettings> {
         TextEditingController(text: prefs.savePathPattern);
     _loadApiKey();
     _loadRemovableVolumes();
+    _loadPackageInfo();
+  }
+
+  Future<void> _loadPackageInfo() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      if (mounted) setState(() => _packageInfo = info);
+    } catch (_) {
+      // No version available: the row stays hidden.
+    }
   }
 
   Future<void> _loadRemovableVolumes() async {
@@ -287,6 +301,10 @@ class _AppSettingsState extends State<AppSettings> {
           if (!kIsWeb) ...[
             const SizedBox(height: 12),
             _buildUpdateCheckButton(t),
+          ],
+          if (_packageInfo != null) ...[
+            const SizedBox(height: 12),
+            _buildVersionButton(t, _packageInfo!),
           ],
           const SizedBox(height: 32),
           _buildHeader(l.settingsCredits.toUpperCase(), t),
@@ -2132,6 +2150,51 @@ class _AppSettingsState extends State<AppSettings> {
       ),
     );
   }
+
+  /// Shows the version; tapping copies it with the build and platform, ready
+  /// to paste into a bug report.
+  Widget _buildVersionButton(VisionTokens t, PackageInfo info) {
+    final l = context.l;
+    final build = info.buildNumber.isEmpty ? '' : '+${info.buildNumber}';
+    final platform = kIsWeb ? 'web' : Platform.operatingSystem;
+    return Tooltip(
+      message: l.settingsCopyVersion,
+      child: InkWell(
+        onTap: () async {
+          await Clipboard.setData(ClipboardData(
+              text: 'NAIWeaver ${info.version}$build ($platform)'));
+          if (mounted) showAppSnackBar(context, l.settingsVersionCopied);
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(
+            border: Border.all(color: t.borderMedium),
+            borderRadius: BorderRadius.circular(4),
+            color: t.borderSubtle,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.info_outline, color: t.secondaryText, size: 16),
+              const SizedBox(width: 12),
+              Text(
+                l.settingsVersion(info.version).toUpperCase(),
+                style: TextStyle(
+                  color: t.secondaryText,
+                  fontSize: t.fontSize(10),
+                  letterSpacing: 1,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Icon(Icons.copy, color: t.textDisabled, size: 14),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildUpdateCheckButton(VisionTokens t) {
     final l = context.l;
     return InkWell(

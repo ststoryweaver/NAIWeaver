@@ -2286,6 +2286,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsUpdateDownload => '下载';
 
   @override
+  String settingsVersion(String version) {
+    return '版本 $version';
+  }
+
+  @override
+  String get settingsCopyVersion => '复制版本号，用于反馈问题';
+
+  @override
+  String get settingsVersionCopied => '已复制版本号';
+
+  @override
   String get settingsUpToDate => '已是最新版本！';
 
   @override

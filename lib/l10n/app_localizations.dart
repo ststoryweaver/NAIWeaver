@@ -4324,6 +4324,24 @@ abstract class AppLocalizations {
   /// **'Download'**
   String get settingsUpdateDownload;
 
+  /// No description provided for @settingsVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version}'**
+  String settingsVersion(String version);
+
+  /// No description provided for @settingsCopyVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy version for a bug report'**
+  String get settingsCopyVersion;
+
+  /// No description provided for @settingsVersionCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Version copied'**
+  String get settingsVersionCopied;
+
   /// No description provided for @settingsUpToDate.
   ///
   /// In en, this message translates to:

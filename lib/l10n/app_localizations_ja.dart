@@ -2295,6 +2295,17 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsUpdateDownload => 'ダウンロード';
 
   @override
+  String settingsVersion(String version) {
+    return 'バージョン $version';
+  }
+
+  @override
+  String get settingsCopyVersion => '不具合報告用にバージョンをコピー';
+
+  @override
+  String get settingsVersionCopied => 'バージョンをコピーしました';
+
+  @override
   String get settingsUpToDate => '最新バージョンです！';
 
   @override

@@ -2338,6 +2338,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsUpdateDownload => 'Download';
 
   @override
+  String settingsVersion(String version) {
+    return 'Version $version';
+  }
+
+  @override
+  String get settingsCopyVersion => 'Copy version for a bug report';
+
+  @override
+  String get settingsVersionCopied => 'Version copied';
+
+  @override
   String get settingsUpToDate => 'You\'re up to date!';
 
   @override
