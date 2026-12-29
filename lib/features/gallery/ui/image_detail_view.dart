@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:gal/gal.dart';
 import 'package:provider/provider.dart';
+import '../../../core/guest/guest_gate.dart';
 import '../../../core/l10n/l10n_extensions.dart';
 import '../../../core/services/preferences_service.dart';
 import '../../../core/services/image_exporter.dart';
@@ -647,6 +648,23 @@ class _ImageDetailViewState extends State<ImageDetailView>
     }
   }
 
+  Future<void> _toggleGuestList(GalleryItem item) async {
+    final gallery = context.read<GalleryNotifier>();
+    final remove = item.isDemoSafe;
+    if (!await toggleGuestList(context, [item]) || !mounted) return;
+    final l = context.l;
+    showAppSnackBar(context, remove ? l.guestListRemoved(1) : l.guestListAdded(1));
+    // In Guest Mode the image is now gone from view. An empty view closes
+    // itself (see build).
+    final left = gallery.activeItems;
+    if (!gallery.demoMode || left.isEmpty) return;
+    setState(() {
+      if (_currentIndex >= left.length) _currentIndex = left.length - 1;
+      _isLoadingMetadata = true;
+    });
+    _loadMetadata();
+  }
+
   void _launchSlideshow() {
     final gallery = context.read<GalleryNotifier>();
     final slideshowNotifier = context.read<SlideshowNotifier>();
@@ -1200,6 +1218,13 @@ class _ImageDetailViewState extends State<ImageDetailView>
                                         showErrorSnackBar(context, context.l.galleryVibeTransferFailed(e.toString()), mayBeCharged: mayHaveBeenCharged(e));
                                       }
                                     },
+                                  ),
+                                  _ViewerAction(
+                                    icon: item.isDemoSafe ? Icons.person_remove_outlined : Icons.person_add_outlined,
+                                    label: (item.isDemoSafe ? context.l.guestListRemove : context.l.guestListAdd).toUpperCase(),
+                                    color: t.accentSuccess,
+                                    mobile: mobile,
+                                    onTap: () => _toggleGuestList(item),
                                   ),
                                   _ViewerAction(
                                     icon: Icons.slideshow_outlined,

@@ -2,11 +2,17 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../../features/gallery/providers/gallery_notifier.dart';
 import '../models/tag_category.dart';
 import '../services/preferences_service.dart';
 import '../services/tag_service.dart';
 import '../utils/tag_suggestion_helper.dart';
 import '../theme/theme_extensions.dart';
+
+/// Whether Guest Mode keeps tag suggestions hidden. They include favorites,
+/// saved characters and wildcard names. Rebuilds [context] when that changes.
+bool tagSuggestionsHidden(BuildContext context) =>
+    context.select<GalleryNotifier?, bool>((g) => g?.demoMode ?? false);
 
 /// Shared tag suggestion overlay used across the main generation screen
 /// and all tool editors (preset manager, style editor, etc.).
@@ -295,6 +301,9 @@ class _TagSuggestionOverlayState extends State<TagSuggestionOverlay> {
 
   @override
   Widget build(BuildContext context) {
+    // The one place that keeps suggestions hidden in Guest Mode, whichever
+    // text field asked for them.
+    if (tagSuggestionsHidden(context)) return const SizedBox.shrink();
     if (widget.positioned) {
       return Positioned(
         top: 9,

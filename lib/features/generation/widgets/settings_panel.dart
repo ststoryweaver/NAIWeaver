@@ -1259,6 +1259,10 @@ class _ExpandedSettingsContentState extends State<ExpandedSettingsContent> {
   }
 
   Widget _buildPresets(GenerationNotifier notifier, GenerationState state, VisionTokens t) {
+    // The user's are hidden, and one saved now would not be kept.
+    if (context.select<GalleryNotifier?, bool>((g) => g?.demoMode ?? false)) {
+      return const SizedBox.shrink();
+    }
     final mobile = isMobile(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1321,6 +1325,8 @@ class _ExpandedSettingsContentState extends State<ExpandedSettingsContent> {
 
   Widget _buildSaveToAlbum(BuildContext context, VisionTokens t, bool mobile) {
     final gallery = context.watch<GalleryNotifier>();
+    // The user's album names, and a saved setting of theirs.
+    if (gallery.demoMode) return const SizedBox.shrink();
     final prefs = context.read<PreferencesService>();
     final labelStyle = TextStyle(fontWeight: FontWeight.w900, fontSize: t.fontSize(mobile ? 12 : 9), letterSpacing: 2, color: t.secondaryText);
 

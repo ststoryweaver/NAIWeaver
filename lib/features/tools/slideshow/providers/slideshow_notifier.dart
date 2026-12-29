@@ -81,7 +81,8 @@ class SlideshowNotifier extends ChangeNotifier {
     return config;
   }
 
-  /// Build a playlist of gallery items from the config's source type.
+  /// Build a playlist of gallery items from the config's source type. Only
+  /// Guest List images while Guest Mode is on.
   List<GalleryItem> buildPlaylist(
       SlideshowConfig config, GalleryNotifier gallery) {
     List<GalleryItem> items;
@@ -93,15 +94,17 @@ class SlideshowNotifier extends ChangeNotifier {
         final album =
             gallery.albums.where((a) => a.id == config.albumId).firstOrNull;
         if (album == null) return [];
-        items = gallery.items
+        items = gallery.visibleItems
             .where((i) => album.imageBasenames.contains(i.basename))
             .toList();
       case ImageSourceType.favorites:
-        items = gallery.items.where((i) => i.isFavorite).toList();
+        items = gallery.visibleItems.where((i) => i.isFavorite).toList();
       case ImageSourceType.custom:
         final basenames = config.customImageBasenames.toSet();
         items =
-            gallery.items.where((i) => basenames.contains(i.basename)).toList();
+            gallery.visibleItems
+                .where((i) => basenames.contains(i.basename))
+                .toList();
     }
     if (config.shuffleEnabled) {
       items.shuffle();

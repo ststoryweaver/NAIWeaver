@@ -7,6 +7,7 @@ import '../../../../core/theme/theme_extensions.dart';
 import '../../../../core/utils/app_snackbar.dart';
 import '../../../../core/utils/responsive.dart';
 import '../../../../core/widgets/confirm_dialog.dart';
+import '../../../gallery/providers/gallery_notifier.dart';
 import '../../../generation/providers/generation_notifier.dart';
 import '../../canvas/providers/canvas_notifier.dart';
 import '../../canvas/services/canvas_gallery_service.dart';
@@ -557,10 +558,15 @@ class _Img2ImgEditorState extends State<Img2ImgEditor> {
         ? session.resultImageBytes!
         : session.sourceImageBytes;
 
+    final switches = GalleryNotifier.guestSwitches;
     final result = await ml.removeBackground(imageBytes);
-    if (result != null && mounted) {
+    // Switching Guest Mode closes this page: the result still goes to the
+    // session it was made for, as long as that has not changed.
+    final switched = switches != GalleryNotifier.guestSwitches &&
+        identical(img2imgNotifier.session, session);
+    if (result != null && (mounted || switched)) {
       await img2imgNotifier.replaceSourceImage(result);
-      setState(() => _showResult = false);
+      if (mounted) setState(() => _showResult = false);
     }
   }
 
@@ -569,10 +575,15 @@ class _Img2ImgEditorState extends State<Img2ImgEditor> {
     if (session == null || session.resultImageBytes == null) return;
 
     final ml = context.read<MLNotifier>();
+    final switches = GalleryNotifier.guestSwitches;
     final result = await ml.upscaleImage(session.resultImageBytes!);
-    if (result != null && mounted) {
+    // Switching Guest Mode closes this page: the result still goes to the
+    // session it was made for, as long as that has not changed.
+    final switched = switches != GalleryNotifier.guestSwitches &&
+        identical(img2imgNotifier.session, session);
+    if (result != null && (mounted || switched)) {
       await img2imgNotifier.replaceSourceImage(result);
-      setState(() => _showResult = false);
+      if (mounted) setState(() => _showResult = false);
     }
   }
 

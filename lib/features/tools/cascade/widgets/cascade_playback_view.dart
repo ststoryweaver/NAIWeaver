@@ -12,6 +12,7 @@ import '../../../../core/utils/responsive.dart';
 import '../../../../core/utils/tag_suggestion_helper.dart';
 import '../../../../core/utils/web_download.dart';
 import '../../../../core/widgets/tag_suggestion_overlay.dart';
+import '../../../gallery/providers/gallery_notifier.dart';
 import '../providers/cascade_notifier.dart';
 import '../services/caption_burn_service.dart';
 import '../services/cascade_stitching_service.dart';
@@ -769,8 +770,12 @@ class _CascadePlaybackViewState extends State<CascadePlaybackView> {
                           }
                           return;
                         }
+                        final switches = GalleryNotifier.guestSwitches;
                         final result = await genNotifier.generateCascadeBeat(request);
-                        if (mounted && result != null) {
+                        // Switching Guest Mode closes this view, but must not
+                        // cost the user the beat.
+                        final switched = switches != GalleryNotifier.guestSwitches;
+                        if ((mounted || switched) && result != null) {
                           cascadeNotifier.completeBeatGeneration(
                             target,
                             result.imageBytes,

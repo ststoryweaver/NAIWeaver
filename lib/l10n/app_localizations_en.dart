@@ -99,7 +99,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSecurity => 'Security';
 
   @override
-  String get settingsDemoMode => 'Demo Mode';
+  String get settingsDemoMode => 'Guest Mode';
 
   @override
   String get settingsLinks => 'Links';
@@ -247,14 +247,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsDemoModeDesc =>
-      'Only show demo-safe images in the gallery';
+      'For when someone\'s looking. Shows only your Guest List and puts your own work away';
 
   @override
-  String get settingsSelectDemoImages => 'Select Demo Images';
+  String get settingsSelectDemoImages => 'Edit Guest List';
 
   @override
   String get settingsTagSuggestionsHidden =>
-      'Tag suggestions are hidden while demo mode is active';
+      'Tag suggestions are hidden while Guest Mode is on';
 
   @override
   String get settingsPositivePrefix => 'Positive Prefix';
@@ -269,7 +269,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsEditNegativePrefix => 'Edit Negative Prefix';
 
   @override
-  String get settingsDemoPrefixes => 'Demo Prefixes';
+  String get settingsDemoPrefixes => 'Guest Prompt Tags';
 
   @override
   String get settingsNotSet => '(not set)';
@@ -284,7 +284,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get galleryTitle => 'Gallery';
 
   @override
-  String get galleryDemoTitle => 'Gallery (Demo)';
+  String get galleryDemoTitle => 'Gallery (Guest)';
 
   @override
   String get gallerySearchTags => 'Search Tags...';
@@ -333,7 +333,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gallerySortSizeSmallest => 'Size (Smallest)';
 
   @override
-  String get galleryNoDemoImages => 'No demo images selected';
+  String get galleryNoDemoImages => 'Your Guest List is empty';
 
   @override
   String get galleryNoFavorites => 'No Favorites';
@@ -4246,11 +4246,106 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dropNothingToPaste => 'The clipboard has no text or image';
 
   @override
+  String get guestTurnOnTitle => 'Turn on Guest Mode?';
+
+  @override
+  String get guestTurnOnBody =>
+      'Your prompts, images and open tools are put away, and come back when you turn it off. What is typed while it\'s on is cleared then, and so are images that were not saved.';
+
+  @override
+  String get guestTurnOnPin => 'You\'ll need your PIN to turn it off.';
+
+  @override
+  String get guestTurnOnNoPin =>
+      'Without a PIN, anyone can turn it off. A PIN also locks the app when it opens.';
+
+  @override
+  String get guestTurnOn => 'Turn on';
+
+  @override
+  String get guestListWarning =>
+      'This shows every image in your gallery, not only the Guest List.';
+
+  @override
+  String get guestShowAll => 'Show all';
+
+  @override
+  String get guestToolHidden =>
+      'Hidden while Guest Mode is on. Nothing in it was changed.';
+
+  @override
+  String get guestSettingLocked => 'Turn off Guest Mode to change this';
+
+  @override
+  String get guestListAdd => 'Add to Guest List';
+
+  @override
+  String get guestListRemove => 'Remove from Guest List';
+
+  @override
+  String guestListAdded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count images added to the Guest List',
+      one: '1 image added to the Guest List',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String guestListRemoved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count images removed from the Guest List',
+      one: '1 image removed from the Guest List',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String guestListAddAllConfirm(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Add $count images to the Guest List? Guests will see all of them.',
+      one: 'Add 1 image to the Guest List? Guests will see it.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String guestListClearConfirm(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Remove all $count images from the Guest List?',
+      one: 'Remove 1 image from the Guest List?',
+    );
+    return '$_temp0 The images themselves are kept.';
+  }
+
+  @override
   String get naiMayBeCharged =>
       'NovelAI\'s answer never arrived. It may have charged for this anyway: check your Anlas before trying again.';
 
   @override
   String imageSaveFailed(String error) {
     return 'Could not save the image: $error';
+  }
+
+  @override
+  String guestListReapprove(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count images on your Guest List could not be identified after the update and are hidden from guests. Please add them again.',
+      one:
+          '1 image on your Guest List could not be identified after the update and is hidden from guests. Please add it again.',
+    );
+    return '$_temp0';
   }
 }

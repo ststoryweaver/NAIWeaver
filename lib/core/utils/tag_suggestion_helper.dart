@@ -14,6 +14,11 @@ class TagSuggestionResult {
 
 /// Shared logic for tag auto-suggestion across prompt text fields.
 class TagSuggestionHelper {
+  /// True while Guest Mode is on: nothing is suggested, so nothing hidden can
+  /// be picked with the keyboard either. TagSuggestionOverlay hides the lists
+  /// that were made before.
+  static bool hiddenByGuestMode = false;
+
   /// Shared by pointer and keyboard selection so insertion preferences agree.
   static DanbooruTag resolveSelection(
     DanbooruTag tag, {
@@ -50,7 +55,9 @@ class TagSuggestionHelper {
     WildcardService? wildcardService,
     List<DanbooruTag> Function(String query)? characterSuggestionsFor,
   }) {
-    if (!selection.isValid || selection.baseOffset != selection.extentOffset) {
+    if (hiddenByGuestMode ||
+        !selection.isValid ||
+        selection.baseOffset != selection.extentOffset) {
       return TagSuggestionResult.empty;
     }
 

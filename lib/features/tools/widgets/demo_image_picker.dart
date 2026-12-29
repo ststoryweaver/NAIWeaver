@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../../../core/guest/guest_gate.dart';
 import '../../../core/l10n/l10n_extensions.dart';
 import '../../../core/theme/theme_extensions.dart';
 import '../../../core/utils/responsive.dart';
+import '../../../core/widgets/confirm_dialog.dart';
 import '../../gallery/providers/gallery_notifier.dart';
 
 class DemoImagePicker extends StatefulWidget {
@@ -28,6 +30,7 @@ class _DemoImagePickerState extends State<DemoImagePicker> {
     final gallery = context.watch<GalleryNotifier>();
     final mobile = isMobile(context);
     final items = gallery.allItems;
+    tellGuestReapprovals(context, gallery);
     final maxCols = mobile ? 3 : 5;
     final minCols = mobile ? 2 : 3;
 
@@ -61,8 +64,19 @@ class _DemoImagePickerState extends State<DemoImagePicker> {
             },
           ),
           TextButton(
-            onPressed: () {
-              gallery.addToDemoSafe(items);
+            onPressed: () async {
+              // Only those not on it yet: that is what would change.
+              final missing = items.where((i) => !i.isDemoSafe).length;
+              if (missing == 0) return;
+              final ok = await showConfirmDialog(
+                context,
+                title: l.settingsSelectDemoImages,
+                message: l.guestListAddAllConfirm(missing),
+                confirmLabel: l.demoAll,
+                cancelLabel: l.commonCancel,
+                confirmColor: t.accent,
+              );
+              if (ok == true) gallery.addToDemoSafe(items);
             },
             child: Text(
               l.demoAll,
@@ -75,8 +89,16 @@ class _DemoImagePickerState extends State<DemoImagePicker> {
             ),
           ),
           TextButton(
-            onPressed: () {
-              gallery.clearDemoSafe();
+            onPressed: () async {
+              if (gallery.demoSafeCount == 0) return;
+              final ok = await showConfirmDialog(
+                context,
+                title: l.settingsSelectDemoImages,
+                message: l.guestListClearConfirm(gallery.demoSafeCount),
+                confirmLabel: l.demoClear,
+                cancelLabel: l.commonCancel,
+              );
+              if (ok == true) gallery.clearDemoSafe();
             },
             child: Text(
               l.demoClear,
@@ -123,7 +145,16 @@ class _DemoImagePickerState extends State<DemoImagePicker> {
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        Image.file(item.file, fit: BoxFit.cover),
+                        Image.file(
+                          item.file,
+                          fit: BoxFit.cover,
+                          // Tiles never need full resolution (see the gallery grid).
+                          cacheWidth: 512,
+                          errorBuilder: (context, error, stackTrace) => Center(
+                            child: Icon(Icons.broken_image_outlined,
+                                size: 24, color: t.textMinimal),
+                          ),
+                        ),
                         if (item.isDemoSafe)
                           Container(color: t.background.withValues(alpha: 0.3)),
                         Positioned(

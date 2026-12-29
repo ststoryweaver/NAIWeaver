@@ -220,16 +220,30 @@ class MetadataImportService {
           negativePrompt =
               settings['original_negative_prompt'] ?? settings['uc'];
         } else {
-          // Raw import or legacy: use composed prompt as-is
-          prompt = settings['prompt'];
+          // Raw import or legacy: use composed prompt as-is, except that Guest
+          // Prompt Tags are not the user's text. With styles in it only the
+          // tags are taken out: the original has neither.
+          final guestOnly = settings[guestTagsKey] == true &&
+              !(savedStyleNames is List && savedStyleNames.isNotEmpty);
+          prompt = guestOnly
+              ? settings['original_prompt'] ?? settings['prompt']
+              : withoutGuestTags(settings['prompt'],
+                  settings[guestTaggedPromptKey], settings['original_prompt']);
           prompt ??= settings['original_prompt'];
-          negativePrompt = settings['uc'];
+          negativePrompt = guestOnly
+              ? settings['original_negative_prompt'] ?? settings['uc']
+              : withoutGuestTags(
+                  settings['uc'],
+                  settings[guestTaggedNegativeKey],
+                  settings['original_negative_prompt']);
         }
 
         negativePrompt ??= settings['undesired_content'];
 
-        // Deep extraction for V4.5 structure if direct keys are missing
-        if (negativePrompt == null || negativePrompt.isEmpty) {
+        // Deep extraction for V4.5 structure if direct keys are missing. Not
+        // for an empty negative that only got Guest Prompt Tags.
+        if (negativePrompt == null ||
+            (negativePrompt.isEmpty && settings[guestTagsKey] != true)) {
           negativePrompt =
               settings['v4_negative_prompt']?['caption']?['base_caption'];
         }

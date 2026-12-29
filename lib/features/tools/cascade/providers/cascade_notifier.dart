@@ -109,6 +109,7 @@ class CascadeNotifier extends ChangeNotifier {
 
   final CascadePreviewStore? previewStore;
   final PreferencesService? _prefs;
+  final bool _inMemory;
   bool _persistFallback = false;
   Future<void> _previewIo = Future.value();
   int _previewSession = 0;
@@ -124,9 +125,19 @@ class CascadeNotifier extends ChangeNotifier {
   }
 
   CascadeNotifier({this.previewStore, PreferencesService? prefs})
-    : _prefs = prefs {
+    : _prefs = prefs,
+      _inMemory = false {
     _persistFallback = prefs?.persistCascadeBeatPreviews ?? false;
     _loadFromStorage();
+  }
+
+  /// An empty library for Guest Mode. It never reads or writes the saved
+  /// cascades: a library built here must not replace the user's.
+  CascadeNotifier.inMemory({PreferencesService? prefs})
+    : _prefs = prefs,
+      _inMemory = true,
+      previewStore = null {
+    _persistFallback = prefs?.persistCascadeBeatPreviews ?? false;
   }
 
   /// Completes when disk/memory preview I/O queued so far has finished.
@@ -179,6 +190,7 @@ class CascadeNotifier extends ChangeNotifier {
   }
 
   Future<bool> _saveToStorage() async {
+    if (_inMemory) return true;
     final jsonString = json.encode(
       _state.savedCascades.map((e) => e.toJson()).toList(),
     );

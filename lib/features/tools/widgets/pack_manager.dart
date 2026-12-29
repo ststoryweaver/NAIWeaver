@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show ValueListenable, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
+import '../../../core/guest/guest_gate.dart';
 import '../../../core/l10n/l10n_extensions.dart';
 import '../../../core/services/pack_service.dart';
 import '../../../core/services/reference_library_service.dart';
@@ -42,6 +43,8 @@ class _PackManagerState extends State<PackManager> {
     final t = context.t;
     final l = context.l;
     final mobile = isMobile(context);
+    final guest =
+        context.select<GalleryNotifier?, bool>((g) => g?.demoMode ?? false);
 
     return Padding(
       padding: EdgeInsets.all(mobile ? 16 : 24),
@@ -63,6 +66,8 @@ class _PackManagerState extends State<PackManager> {
             style: TextStyle(color: t.textDisabled, fontSize: t.fontSize(mobile ? 12 : 9)),
           ),
           const SizedBox(height: 24),
+          // A pack holds the user's prompts, references and settings.
+          if (guest) const GuestHiddenNotice() else
           Row(
             children: [
               Expanded(
@@ -1117,12 +1122,12 @@ class _GalleryExportDialogState extends State<_GalleryExportDialog> {
   void initState() {
     super.initState();
     final gallery = context.read<GalleryNotifier>();
-    _selectedAlbumIds = gallery.albums.map((a) => a.id).toSet();
+    _selectedAlbumIds = gallery.visibleAlbums.map((a) => a.id).toSet();
     _stripMetadata = context.read<PreferencesService>().stripMetadataOnExport;
   }
 
   int _countImages(GalleryNotifier gallery) {
-    var items = gallery.items;
+    var items = gallery.visibleItems;
     if (_favoritesOnly) {
       items = items.where((i) => i.isFavorite).toList();
     }
@@ -1130,7 +1135,7 @@ class _GalleryExportDialogState extends State<_GalleryExportDialog> {
     final counted = <String>{};
 
     // Count album images
-    for (final album in gallery.albums) {
+    for (final album in gallery.visibleAlbums) {
       if (!_selectedAlbumIds.contains(album.id)) continue;
       for (final item in items) {
         if (album.imageBasenames.contains(item.basename)) {
@@ -1142,7 +1147,7 @@ class _GalleryExportDialogState extends State<_GalleryExportDialog> {
     // Count unsorted
     if (_includeUnsorted) {
       final allAlbumBasenames = <String>{};
-      for (final album in gallery.albums) {
+      for (final album in gallery.visibleAlbums) {
         allAlbumBasenames.addAll(album.imageBasenames);
       }
       for (final item in items) {
@@ -1156,9 +1161,9 @@ class _GalleryExportDialogState extends State<_GalleryExportDialog> {
   }
 
   int _albumImageCount(GalleryNotifier gallery, String albumId) {
-    final album = gallery.albums.where((a) => a.id == albumId).firstOrNull;
+    final album = gallery.visibleAlbums.where((a) => a.id == albumId).firstOrNull;
     if (album == null) return 0;
-    var items = gallery.items;
+    var items = gallery.visibleItems;
     if (_favoritesOnly) {
       items = items.where((i) => i.isFavorite).toList();
     }
@@ -1167,10 +1172,10 @@ class _GalleryExportDialogState extends State<_GalleryExportDialog> {
 
   int _unsortedCount(GalleryNotifier gallery) {
     final allAlbumBasenames = <String>{};
-    for (final album in gallery.albums) {
+    for (final album in gallery.visibleAlbums) {
       allAlbumBasenames.addAll(album.imageBasenames);
     }
-    var items = gallery.items;
+    var items = gallery.visibleItems;
     if (_favoritesOnly) {
       items = items.where((i) => i.isFavorite).toList();
     }
@@ -1196,9 +1201,9 @@ class _GalleryExportDialogState extends State<_GalleryExportDialog> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Albums
-              if (gallery.albums.isNotEmpty) ...[
+              if (gallery.visibleAlbums.isNotEmpty) ...[
                 _sectionHeader(l.packAlbums, t),
-                for (final album in gallery.albums)
+                for (final album in gallery.visibleAlbums)
                   _checkTile(
                     '${album.name} (${_albumImageCount(gallery, album.id)})',
                     _selectedAlbumIds.contains(album.id),

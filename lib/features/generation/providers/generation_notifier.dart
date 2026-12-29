@@ -26,7 +26,9 @@ import '../../../core/services/novel_ai_service.dart';
 import '../../../core/services/nai_text_service.dart';
 import '../../../core/services/wildcard_processor.dart';
 import '../../../core/services/presets.dart';
+import '../../../core/guest/guest_prompt_tags.dart';
 import '../../../core/services/tag_service.dart';
+import '../../../core/utils/fixed_settings_metadata.dart';
 import '../../../core/utils/image_utils.dart';
 import '../../../core/services/wildcard_service.dart';
 import '../../../core/utils/tag_suggestion_helper.dart';
@@ -344,6 +346,22 @@ class GenerationNotifier extends ChangeNotifier {
   /// when [_buildFileName] yields a name we've handed out before.
   final Set<String> _webDownloadedNames = {};
 
+  /// The user's own notifier when this one is the blank workspace of Guest
+  /// Mode, null otherwise. A guest workspace keeps prompts, presets and render
+  /// settings in memory: it never writes the session, a preset file or a
+  /// remembered setting, so none of the user's can be replaced by its own.
+  final GenerationNotifier? _guestOf;
+  bool get isGuestWorkspace => _guestOf != null;
+
+  /// Guest Mode was turned off while a job of this workspace may be running:
+  /// its image can no longer be seen here, so it is saved whatever the
+  /// auto-save setting says.
+  bool _retired = false;
+  bool get _savesResults => _state.autoSaveImages || _retired;
+
+  /// Completes when presets, settings and the saved session have been loaded.
+  late final Future<void> ready;
+
   Timer? _tagDebounce;
   Timer? _sessionSaveDebounce;
   bool _sessionReady = false;
@@ -365,7 +383,47 @@ class GenerationNotifier extends ChangeNotifier {
     NovelAIService Function(String) serviceFactory = NovelAIService.new,
     GalleryNotifier? galleryNotifier,
     CharacterLibraryNotifier? characterLibrary,
-  }) : _serviceFactory = serviceFactory,
+  }) : this._(
+          preferences: preferences,
+          tagService: tagService,
+          wildcardService: wildcardService,
+          outputDir: outputDir,
+          presetsFilePath: presetsFilePath,
+          stylesFilePath: stylesFilePath,
+          serviceFactory: serviceFactory,
+          galleryNotifier: galleryNotifier,
+          characterLibrary: characterLibrary,
+        );
+
+  /// A blank workspace for Guest Mode with [owner]'s settings, but none of
+  /// their prompts, images, characters or presets.
+  GenerationNotifier.guest(GenerationNotifier owner)
+      : this._(
+          preferences: owner._prefs,
+          tagService: owner._tagService,
+          wildcardService: owner._wildcardService,
+          outputDir: owner._outputDir,
+          presetsFilePath: owner.presetsFilePath,
+          stylesFilePath: owner.stylesFilePath,
+          serviceFactory: owner._serviceFactory,
+          galleryNotifier: owner._galleryNotifier,
+          characterLibrary: owner._characterLibrary,
+          guestOf: owner,
+        );
+
+  GenerationNotifier._({
+    required PreferencesService preferences,
+    required TagService tagService,
+    required WildcardService wildcardService,
+    required String outputDir,
+    required String presetsFilePath,
+    required String stylesFilePath,
+    required NovelAIService Function(String) serviceFactory,
+    GalleryNotifier? galleryNotifier,
+    CharacterLibraryNotifier? characterLibrary,
+    GenerationNotifier? guestOf,
+  }) : _guestOf = guestOf,
+       _serviceFactory = serviceFactory,
        _prefs = preferences,
        _tagService = tagService,
        _wildcardService = wildcardService,
@@ -380,8 +438,99 @@ class GenerationNotifier extends ChangeNotifier {
     );
     _characterManager = CharacterManager(prefs: _prefs);
     negativePromptController.text = "";
-    _loadInitialData();
+    if (guestOf == null) {
+      ready = _loadInitialData();
+    } else {
+      _adoptSettings(guestOf);
+      ready = _adoptWhenLoaded(guestOf);
+    }
   }
+
+  Future<void> _adoptWhenLoaded(GenerationNotifier owner) async {
+    try {
+      await owner.ready;
+    } catch (e) {
+      debugPrint('Guest workspace: settings not loaded: $e');
+    }
+    if (_retired) return;
+    _adoptSettings(owner);
+    if (_state.anlas == null && _state.apiKey.isNotEmpty) unawaited(fetchAnlas());
+  }
+
+  /// Takes over what is not private: account, model, render settings, styles
+  /// and which buttons show. Text boxes, seed, image, characters and presets
+  /// stay as they are.
+  void _adoptSettings(GenerationNotifier owner) {
+    _service = owner._service;
+    _textService = owner._textService;
+    _vibeTransferNotifier?.updateService(_service);
+    _directorToolsNotifier?.updateService(_service);
+    _enhanceNotifier?.updateService(_service);
+    _textGenNotifier?.updateService(_textService);
+    _render.memory = ModelSettingsMemory.decode(owner._render.memory.encode());
+    final o = owner._state;
+    _state = _state.copyWith(
+      styles: o.styles,
+      activeStyleNames: o.activeStyleNames,
+      isStyleEnabled: o.isStyleEnabled,
+      width: o.width,
+      height: o.height,
+      scale: o.scale,
+      steps: o.steps,
+      sampler: o.sampler,
+      smea: o.smea,
+      smeaDyn: o.smeaDyn,
+      decrisper: o.decrisper,
+      noiseSchedule: o.noiseSchedule,
+      cfgRescale: o.cfgRescale,
+      varietyBoostSigma: o.varietyBoostSigma,
+      clearVarietyBoost: o.varietyBoostSigma == null,
+      furryMode: o.furryMode,
+      model: o.model,
+      transparentBackground: o.transparentBackground,
+      autoPositioning: o.autoPositioning,
+      subscription: o.subscription,
+      anlas: o.anlas,
+      apiKey: o.apiKey,
+    );
+    _adoptAppSettings(o);
+    _propagateModel();
+    _syncStyleOverride();
+    notifyListeners();
+  }
+
+  void _adoptAppSettings(GenerationState from) {
+    _state = _state.copyWith(
+      autoSaveImages: from.autoSaveImages,
+      showDirectorRefShelf: from.showDirectorRefShelf,
+      showVibeTransferShelf: from.showVibeTransferShelf,
+      brightTheme: from.brightTheme,
+      showEditButton: from.showEditButton,
+      showBgRemovalButton: from.showBgRemovalButton,
+      showUpscaleButton: from.showUpscaleButton,
+      showEnhanceButton: from.showEnhanceButton,
+      showDirectorToolsButton: from.showDirectorToolsButton,
+      characterEditorMode: from.characterEditorMode,
+    );
+  }
+
+  /// Guest Mode was turned off. App settings changed on the Settings page
+  /// meanwhile are already saved and reach the user's own notifier here;
+  /// nothing else of this workspace does.
+  void retireGuestWorkspace() {
+    final owner = _guestOf;
+    if (owner == null || _retired) return;
+    _retired = true;
+    _tagDebounce?.cancel();
+    _textGenNotifier?.cancel();
+    unawaited(owner.ready.catchError((_) {}).then((_) {
+      if (_appSettingsTouched) owner._adoptAppSettings(_state);
+      owner.notifyListeners();
+    }));
+  }
+
+  /// Whether an app setting was changed here (they start as the owner's).
+  bool _appSettingsTouched = false;
 
   void updateGalleryNotifier(GalleryNotifier galleryNotifier) {
     _galleryNotifier = galleryNotifier;
@@ -418,6 +567,7 @@ class GenerationNotifier extends ChangeNotifier {
           varietyBoostSigma: _state.varietyBoostSigma,
           transparentBackground: _state.transparentBackground,
         ));
+    notifier.updateGuestTagsSource(() => _guestTags);
   }
 
   void updateTextGenNotifier(TextGenNotifier notifier) {
@@ -427,6 +577,7 @@ class GenerationNotifier extends ChangeNotifier {
 
   void setOutputDir(String dir) {
     _outputDir = dir;
+    _guestOf?.setOutputDir(dir);
   }
 
   Future<void> _loadInitialData() async {
@@ -575,6 +726,7 @@ class GenerationNotifier extends ChangeNotifier {
   ModelSettingsMemory get modelSettingsMemory => _render.memory;
 
   void _persistModelMemory() {
+    if (isGuestWorkspace) return;
     _prefs.setModelRenderSettings(_render.memory.encode());
   }
 
@@ -585,7 +737,8 @@ class GenerationNotifier extends ChangeNotifier {
   }
 
   Future<void> reloadPresetsAndStyles() async {
-    final presets = await _presetService.loadPresets();
+    final presets =
+        isGuestWorkspace ? null : await _presetService.loadPresets();
     final styles = await _presetService.loadStyles();
     _state = _state.copyWith(presets: presets, styles: styles);
     _syncStyleOverride();
@@ -593,7 +746,13 @@ class GenerationNotifier extends ChangeNotifier {
   }
 
   Future<void> updateApiKey(String key) async {
-    await _prefs.setApiKey(key);
+    final owner = _guestOf;
+    // The user's own workspace gets the key at once, for when it is back.
+    if (owner != null) {
+      await owner.updateApiKey(key);
+    } else {
+      await _prefs.setApiKey(key);
+    }
     _service = _serviceFactory(key);
     _textService = NaiTextService(key);
     _vibeTransferNotifier?.updateService(_service);
@@ -605,12 +764,14 @@ class GenerationNotifier extends ChangeNotifier {
   }
 
   Future<void> toggleAutoSave(bool value) async {
+    _appSettingsTouched = true;
     await _prefs.setAutoSaveImages(value);
     _state = _state.copyWith(autoSaveImages: value);
     notifyListeners();
   }
 
   Future<void> toggleBrightTheme() async {
+    _appSettingsTouched = true;
     final newVal = !_state.brightTheme;
     await _prefs.setBrightTheme(newVal);
     _state = _state.copyWith(brightTheme: newVal);
@@ -618,6 +779,7 @@ class GenerationNotifier extends ChangeNotifier {
   }
 
   Future<void> toggleDirectorRefShelf() async {
+    _appSettingsTouched = true;
     final newVal = !_state.showDirectorRefShelf;
     await _prefs.setShowDirectorRefShelf(newVal);
     _state = _state.copyWith(showDirectorRefShelf: newVal);
@@ -625,6 +787,7 @@ class GenerationNotifier extends ChangeNotifier {
   }
 
   Future<void> toggleVibeTransferShelf() async {
+    _appSettingsTouched = true;
     final newVal = !_state.showVibeTransferShelf;
     await _prefs.setShowVibeTransferShelf(newVal);
     _state = _state.copyWith(showVibeTransferShelf: newVal);
@@ -632,6 +795,7 @@ class GenerationNotifier extends ChangeNotifier {
   }
 
   Future<void> toggleShowEditButton() async {
+    _appSettingsTouched = true;
     final newVal = !_state.showEditButton;
     await _prefs.setShowEditButton(newVal);
     _state = _state.copyWith(showEditButton: newVal);
@@ -639,6 +803,7 @@ class GenerationNotifier extends ChangeNotifier {
   }
 
   Future<void> toggleShowBgRemovalButton() async {
+    _appSettingsTouched = true;
     final newVal = !_state.showBgRemovalButton;
     await _prefs.setShowBgRemovalButton(newVal);
     _state = _state.copyWith(showBgRemovalButton: newVal);
@@ -646,6 +811,7 @@ class GenerationNotifier extends ChangeNotifier {
   }
 
   Future<void> toggleShowUpscaleButton() async {
+    _appSettingsTouched = true;
     final newVal = !_state.showUpscaleButton;
     await _prefs.setShowUpscaleButton(newVal);
     _state = _state.copyWith(showUpscaleButton: newVal);
@@ -653,6 +819,7 @@ class GenerationNotifier extends ChangeNotifier {
   }
 
   Future<void> toggleShowEnhanceButton() async {
+    _appSettingsTouched = true;
     final newVal = !_state.showEnhanceButton;
     await _prefs.setShowEnhanceButton(newVal);
     _state = _state.copyWith(showEnhanceButton: newVal);
@@ -660,6 +827,7 @@ class GenerationNotifier extends ChangeNotifier {
   }
 
   Future<void> toggleShowDirectorToolsButton() async {
+    _appSettingsTouched = true;
     final newVal = !_state.showDirectorToolsButton;
     await _prefs.setShowDirectorToolsButton(newVal);
     _state = _state.copyWith(showDirectorToolsButton: newVal);
@@ -722,8 +890,10 @@ class GenerationNotifier extends ChangeNotifier {
     NaiModel? model,
     bool? transparentBackground,
   }) {
-    if (furryMode != null) _prefs.setFurryMode(furryMode);
-    if (model != null) _prefs.setNaiModel(model);
+    if (!isGuestWorkspace) {
+      if (furryMode != null) _prefs.setFurryMode(furryMode);
+      if (model != null) _prefs.setNaiModel(model);
+    }
     final userEditedRender = steps != null || scale != null;
     final oldFamily = _state.model.family;
     if (model != null && model.family != oldFamily) {
@@ -1125,6 +1295,7 @@ class GenerationNotifier extends ChangeNotifier {
   // — Character Editor Mode —
 
   Future<void> setCharacterEditorMode(String mode) async {
+    _appSettingsTouched = true;
     await _prefs.setCharacterEditorMode(mode);
     _state = _state.copyWith(characterEditorMode: mode);
     notifyListeners();
@@ -1133,6 +1304,7 @@ class GenerationNotifier extends ChangeNotifier {
   // — Character Presets —
 
   void loadCharacterPresets() {
+    if (isGuestWorkspace) return;
     final presets = _characterManager.loadPresets();
     if (presets.isEmpty) return;
     _state = _state.copyWith(characterPresets: presets);
@@ -1143,6 +1315,7 @@ class GenerationNotifier extends ChangeNotifier {
       ..add(preset);
     _state = _state.copyWith(characterPresets: updated);
     notifyListeners();
+    if (isGuestWorkspace) return;
     await _characterManager.persistPresets(updated);
   }
 
@@ -1151,6 +1324,7 @@ class GenerationNotifier extends ChangeNotifier {
       ..removeWhere((p) => p.id == id);
     _state = _state.copyWith(characterPresets: updated);
     notifyListeners();
+    if (isGuestWorkspace) return;
     await _characterManager.persistPresets(updated);
   }
 
@@ -1169,6 +1343,7 @@ class GenerationNotifier extends ChangeNotifier {
     }
     _state = _state.copyWith(characterPresets: merged);
     notifyListeners();
+    if (isGuestWorkspace) return true;
     return _characterManager.persistPresets(merged);
   }
 
@@ -1261,7 +1436,39 @@ class GenerationNotifier extends ChangeNotifier {
             uc: await _processPromptText(c.uc),
           )));
 
+  /// The Guest Prompt Tags a request starting now gets. Read once when a job
+  /// starts, so turning Guest Mode on or off meanwhile changes nothing.
+  GuestPromptTags get _guestTags => _galleryNotifier?.demoMode == true
+      ? GuestPromptTags(
+          positive: _prefs.demoPositivePrefix,
+          negative: _prefs.demoNegativePrefix,
+        )
+      : GuestPromptTags.none;
+
+  /// Notes the prompts without [tags] in [metadata], so that using or
+  /// importing the image does not put them in the user's prompt boxes.
+  void _recordUserPrompts(
+    Map<String, dynamic> metadata,
+    GuestPromptTags tags, {
+    required String prompt,
+    required String negative,
+    String? styleNegative,
+  }) {
+    metadata[guestTagsKey] = true;
+    metadata[guestTaggedPromptKey] = tags.applyToPrompt(prompt);
+    metadata[guestTaggedNegativeKey] = tags.applyToNegative(negative);
+    metadata['original_prompt'] = prompt;
+    metadata['original_negative_prompt'] = negative;
+    if (metadata.containsKey(unsentNegativeKey)) {
+      metadata[unsentNegativeKey] = sanitizePromptForNai(
+          styleNegative == null || styleNegative.isEmpty
+              ? negative
+              : '$negative, $styleNegative');
+    }
+  }
+
   Future<void> generate() async {
+    final guestTags = _guestTags;
     clearTagSuggestions();
 
     _state = _state.copyWith(isLoading: true, hasAuthError: false);
@@ -1275,13 +1482,7 @@ class GenerationNotifier extends ChangeNotifier {
     try {
       final resolvedPrompt = await _processPromptText(promptController.text);
 
-      String finalPrompt = resolvedPrompt;
-      if (_galleryNotifier?.demoMode == true) {
-        final demoPos = _prefs.demoPositivePrefix;
-        if (demoPos.isNotEmpty) {
-          finalPrompt = '$demoPos, $finalPrompt';
-        }
-      }
+      final finalPrompt = guestTags.applyToPrompt(resolvedPrompt);
 
       int seed;
       if (_state.randomizeSeed) {
@@ -1301,14 +1502,9 @@ class GenerationNotifier extends ChangeNotifier {
       String? combinedSuffix = styleResult.suffix;
       String? styleNegativeContent = styleResult.negative;
 
-      String baseNegative =
+      final userNegative =
           await _processPromptText(negativePromptController.text);
-      if (_galleryNotifier?.demoMode == true) {
-        final demoNeg = _prefs.demoNegativePrefix;
-        if (demoNeg.isNotEmpty) {
-          baseNegative = baseNegative.isEmpty ? demoNeg : '$demoNeg, $baseNegative';
-        }
-      }
+      final baseNegative = guestTags.applyToNegative(userNegative);
       final fullNegativePrompt = styleNegativeContent != null ? "$baseNegative, $styleNegativeContent" : baseNegative;
 
       // V5 has Precise Reference (V5-shaped) but no Vibe Transfer; data a
@@ -1365,7 +1561,15 @@ class GenerationNotifier extends ChangeNotifier {
               ? _state.activeStyleNames
               : <String>[];
       result.metadata['is_style_enabled'] = _state.isStyleEnabled;
-      result.metadata['original_negative_prompt'] = baseNegative;
+      // What the user typed, without Guest Prompt Tags: importing the image
+      // must not put them in the prompt boxes.
+      result.metadata['original_negative_prompt'] = userNegative;
+      if (!guestTags.isEmpty) {
+        _recordUserPrompts(result.metadata, guestTags,
+            prompt: resolvedPrompt,
+            negative: userNegative,
+            styleNegative: styleNegativeContent);
+      }
 
       final isDuplicate = _previousImageBytes != null &&
           listEquals(result.imageBytes, _previousImageBytes);
@@ -1378,7 +1582,7 @@ class GenerationNotifier extends ChangeNotifier {
         generatedImage: result.imageBytes,
         duplicateImageDetected: isDuplicate,
       );
-      if (_state.autoSaveImages) {
+      if (_savesResults) {
         final savedFile = await _saveToDisk(result.imageBytes, result.metadata);
         if (savedFile != null) {
           _galleryNotifier?.addFile(savedFile, DateTime.now());
@@ -1485,9 +1689,13 @@ class GenerationNotifier extends ChangeNotifier {
   }
 
   Future<File?> _saveToDisk(Uint8List bytes, Map<String, dynamic> metadata, {String prefix = 'Gen', String? timestamp}) async {
-    // No filesystem on web. Bytes remain in memory; users use the existing
-    // download/share path (XFile / share_plus) to get the image off-app.
-    if (kIsWeb) return null;
+    // No filesystem on web. Bytes remain in memory for the SAVE button, except
+    // that a retired guest workspace has none any more: a download is the only
+    // way left to keep that image.
+    if (kIsWeb) {
+      if (_retired) await _downloadInBrowser(bytes, metadata);
+      return null;
+    }
     try {
       // Explicit-timestamp saves (img2img Src/Gen pairs) keep their fixed
       // names and flat location; the pattern settings apply to standard
@@ -1535,6 +1743,7 @@ class GenerationNotifier extends ChangeNotifier {
     }
     _tagDebounce?.cancel();
     _tagDebounce = Timer(const Duration(milliseconds: 150), () {
+      if (_galleryNotifier?.demoMode == true) return;
       final result = TagSuggestionHelper.getSuggestions(
         text: text,
         selection: selection,
@@ -1720,7 +1929,7 @@ class GenerationNotifier extends ChangeNotifier {
       autoPositioning: categories.contains(ImportCategory.characters) ? result.autoPositioning : null,
     );
     if (importedModel != null) {
-      _prefs.setNaiModel(importedModel);
+      if (!isGuestWorkspace) _prefs.setNaiModel(importedModel);
       _propagateModel();
     }
     if (categories.contains(ImportCategory.settings)) {
@@ -1768,6 +1977,7 @@ class GenerationNotifier extends ChangeNotifier {
     final updatedPresets = List<GenerationPreset>.from(_state.presets)..add(newPreset);
     _state = _state.copyWith(presets: updatedPresets);
     notifyListeners();
+    if (isGuestWorkspace) return;
     await _presetService.savePresets(updatedPresets);
   }
 
@@ -1817,7 +2027,7 @@ class GenerationNotifier extends ChangeNotifier {
       _vibeTransferNotifier?.clearAll();
     }
     if (pinnedModel != null) {
-      _prefs.setNaiModel(pinnedModel);
+      if (!isGuestWorkspace) _prefs.setNaiModel(pinnedModel);
       _propagateModel();
     }
     _render.rememberEdit(_state.model.family, _currentRender);
@@ -1827,6 +2037,7 @@ class GenerationNotifier extends ChangeNotifier {
   }
 
   Future<void> refreshPresets() async {
+    if (isGuestWorkspace) return;
     final presets = await _presetService.loadPresets();
     _state = _state.copyWith(presets: presets);
     notifyListeners();
@@ -1845,6 +2056,7 @@ class GenerationNotifier extends ChangeNotifier {
         List<GenerationPreset>.from(_state.presets)..removeAt(index);
     _state = _state.copyWith(presets: updatedPresets);
     notifyListeners();
+    if (isGuestWorkspace) return;
     await _presetService.savePresets(updatedPresets);
   }
 
@@ -1853,12 +2065,13 @@ class GenerationNotifier extends ChangeNotifier {
       {TagPreviewSettings? previewSettings,
       void Function(Object error)? onError}) async {
     final settings = previewSettings ?? TagPreviewSettings();
+    final guestTags = _guestTags;
 
     try {
       final seed = settings.seed ?? math.Random().nextInt(4294967295);
       final result = await _service.generateImage(
-        prompt: "${settings.positivePrompt}, $tag",
-        negativePrompt: settings.negativePrompt,
+        prompt: guestTags.applyToPrompt("${settings.positivePrompt}, $tag"),
+        negativePrompt: guestTags.applyToNegative(settings.negativePrompt),
         width: settings.width.toInt(),
         height: settings.height.toInt(),
         scale: settings.scale,
@@ -1875,7 +2088,7 @@ class GenerationNotifier extends ChangeNotifier {
       );
 
       // Auto-save the preview as well, so it's in the gallery
-      if (_state.autoSaveImages) {
+      if (_savesResults) {
         final savedFile = await _saveToDisk(result.imageBytes, result.metadata);
         if (savedFile != null) {
           _galleryNotifier?.addFile(savedFile, DateTime.now());
@@ -1892,6 +2105,7 @@ class GenerationNotifier extends ChangeNotifier {
   }
 
   Future<CascadeGenerationResult?> generateCascadeBeat(CascadeStitchedRequest request) async {
+    final guestTags = _guestTags;
     _state = _state.copyWith(isLoading: true, hasAuthError: false);
     notifyListeners();
 
@@ -1908,12 +2122,13 @@ class GenerationNotifier extends ChangeNotifier {
         )),
       );
 
-      final combinedNegative = [defaultNegativePrompt, processedNeg]
+      final userNegative = [defaultNegativePrompt, processedNeg]
           .where((s) => s.isNotEmpty).join(', ');
+      final combinedNegative = guestTags.applyToNegative(userNegative);
 
       final cascadePrompt = _state.furryMode
-          ? "fur dataset, $processedCaption"
-          : processedCaption;
+          ? "fur dataset, ${guestTags.applyToPrompt(processedCaption)}"
+          : guestTags.applyToPrompt(processedCaption);
 
       final result = await _service.generateImage(
         prompt: cascadePrompt,
@@ -1934,6 +2149,10 @@ class GenerationNotifier extends ChangeNotifier {
         varietyBoostSigma: _state.varietyBoostSigma,
         transparentBackground: _state.transparentBackground,
       );
+      if (!guestTags.isEmpty) {
+        _recordUserPrompts(result.metadata, guestTags,
+            prompt: processedCaption, negative: userNegative);
+      }
 
       _lastMetadata = result.metadata;
       _imageSaved = false;
@@ -1943,7 +2162,7 @@ class GenerationNotifier extends ChangeNotifier {
       // Navigation can replace the viewer's metadata while save/export awaits.
       // Keep this render's record local throughout both operations.
       String? savedBasename;
-      if (_state.autoSaveImages) {
+      if (_savesResults) {
         final savedFile = await _saveToDisk(result.imageBytes, result.metadata);
         if (savedFile != null) {
           savedBasename = p.basename(savedFile.path);
@@ -1973,6 +2192,7 @@ class GenerationNotifier extends ChangeNotifier {
   }
 
   Future<Uint8List?> generateImg2Img(Img2ImgRequest request, {Uint8List? sourceImageBytes}) async {
+    final guestTags = _guestTags;
     _state = _state.copyWith(isLoading: true, hasAuthError: false);
     notifyListeners();
 
@@ -2000,8 +2220,10 @@ class GenerationNotifier extends ChangeNotifier {
 
       // Same wildcard + alias processing as txt2img, so `__name__` and
       // aliases behave identically on the i2i / inpaint page.
-      final prompt = await _processPromptText(request.prompt);
-      final baseNegative = await _processPromptText(request.negativePrompt);
+      final userPrompt = await _processPromptText(request.prompt);
+      final prompt = guestTags.applyToPrompt(userPrompt);
+      final userNegative = await _processPromptText(request.negativePrompt);
+      final baseNegative = guestTags.applyToNegative(userNegative);
       final styleNegative = request.styleNegative;
       final negativePrompt = styleNegative != null && styleNegative.isNotEmpty
           ? '$baseNegative, $styleNegative'
@@ -2050,6 +2272,12 @@ class GenerationNotifier extends ChangeNotifier {
 
       Uint8List finalBytes = result.imageBytes;
       var metadata = result.metadata;
+      if (!guestTags.isEmpty) {
+        _recordUserPrompts(metadata, guestTags,
+            prompt: userPrompt,
+            negative: userNegative,
+            styleNegative: styleNegative);
+      }
 
       // An infill body's `model` is the inpainting wire id, and V5 Curated
       // inpaints through V4.5 Curated's — so re-importing the image would
@@ -2074,7 +2302,7 @@ class GenerationNotifier extends ChangeNotifier {
       _lastSavedBasename = null;
       _state = _state.copyWith(generatedImage: finalBytes);
 
-      if (_state.autoSaveImages) {
+      if (_savesResults) {
         final timestamp = DateFormat('yyyyMMdd_HHmmssSSS').format(DateTime.now());
         String? srcPath;
         if (sourceImageBytes != null && !kIsWeb) {
@@ -2146,6 +2374,13 @@ class GenerationNotifier extends ChangeNotifier {
       // May have been turned off since the save was scheduled.
       if (_prefs.rememberSession) _saveSessionSnapshot();
     });
+  }
+
+  /// Writes a session that is waiting to be saved now.
+  void flushSession() {
+    if (!(_sessionSaveDebounce?.isActive ?? false)) return;
+    _sessionSaveDebounce!.cancel();
+    if (_prefs.rememberSession) unawaited(_saveSessionSnapshot());
   }
 
   Future<void> _saveSessionSnapshot() async {
@@ -2239,6 +2474,9 @@ class GenerationNotifier extends ChangeNotifier {
 
   /// Deletes the saved session, including one still being written.
   Future<void> deleteSessionSnapshot() async {
+    final owner = _guestOf;
+    if (owner != null) return owner.deleteSessionSnapshot();
+    _sessionSaveDebounce?.cancel();
     await _sessionService.delete();
     // Does nothing unless the option was turned back on in the meantime.
     _scheduleSessionSave();

@@ -342,17 +342,24 @@ class PreferencesService {
   }
 
   /// Focused Inpaint (issue #22): inpaint a crop around the mask at ~1 MP.
-  bool get focusedInpaint => _prefs.getBool(_keyFocusedInpaint) ?? false;
+  bool get focusedInpaint =>
+      _guestValue(_keyFocusedInpaint) ??
+      _prefs.getBool(_keyFocusedInpaint) ??
+      false;
 
   Future<void> setFocusedInpaint(bool value) async {
+    if (_keepForGuest(_keyFocusedInpaint, value)) return;
     await _prefs.setBool(_keyFocusedInpaint, value);
   }
 
   /// Context margin (output pixels) kept around the mask for Focused Inpaint.
   int get focusedInpaintContext =>
-      _prefs.getInt(_keyFocusedInpaintContext) ?? 64;
+      _guestValue(_keyFocusedInpaintContext) ??
+      _prefs.getInt(_keyFocusedInpaintContext) ??
+      64;
 
   Future<void> setFocusedInpaintContext(int value) async {
+    if (_keepForGuest(_keyFocusedInpaintContext, value)) return;
     await _prefs.setInt(_keyFocusedInpaintContext, value);
   }
 
@@ -466,9 +473,13 @@ class PreferencesService {
 
   // — Custom Resolutions —
 
-  String get customResolutions => _prefs.getString(_keyCustomResolutions) ?? '';
+  String get customResolutions =>
+      _guestValue(_keyCustomResolutions) ??
+      _prefs.getString(_keyCustomResolutions) ??
+      '';
 
   Future<void> setCustomResolutions(String value) async {
+    if (_keepForGuest(_keyCustomResolutions, value)) return;
     await _prefs.setString(_keyCustomResolutions, value);
   }
 
@@ -726,7 +737,23 @@ class PreferencesService {
   Set<String> get demoSafe => gallery.demoSafe;
   Future<void> setDemoSafe(Set<String> value) => gallery.setDemoSafe(value);
   bool get demoMode => gallery.demoMode;
-  Future<void> setDemoMode(bool value) => gallery.setDemoMode(value);
+  Future<void> setDemoMode(bool value) {
+    if (value != demoMode) _guestValues.clear();
+    return gallery.setDemoMode(value);
+  }
+
+  /// What a guest set in the tools (custom sizes, focused inpaint): used while
+  /// Guest Mode is on and then forgotten, so the user's own are untouched.
+  final Map<String, Object> _guestValues = {};
+
+  T? _guestValue<T extends Object>(String key) =>
+      demoMode ? _guestValues[key] as T? : null;
+
+  bool _keepForGuest(String key, Object value) {
+    if (!demoMode) return false;
+    _guestValues[key] = value;
+    return true;
+  }
   String get demoPositivePrefix => gallery.demoPositivePrefix;
   Future<void> setDemoPositivePrefix(String value) => gallery.setDemoPositivePrefix(value);
   String get demoNegativePrefix => gallery.demoNegativePrefix;

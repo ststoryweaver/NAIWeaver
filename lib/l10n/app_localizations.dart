@@ -283,7 +283,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsDemoMode.
   ///
   /// In en, this message translates to:
-  /// **'Demo Mode'**
+  /// **'Guest Mode'**
   String get settingsDemoMode;
 
   /// No description provided for @settingsLinks.
@@ -547,19 +547,19 @@ abstract class AppLocalizations {
   /// No description provided for @settingsDemoModeDesc.
   ///
   /// In en, this message translates to:
-  /// **'Only show demo-safe images in the gallery'**
+  /// **'For when someone\'s looking. Shows only your Guest List and puts your own work away'**
   String get settingsDemoModeDesc;
 
   /// No description provided for @settingsSelectDemoImages.
   ///
   /// In en, this message translates to:
-  /// **'Select Demo Images'**
+  /// **'Edit Guest List'**
   String get settingsSelectDemoImages;
 
   /// No description provided for @settingsTagSuggestionsHidden.
   ///
   /// In en, this message translates to:
-  /// **'Tag suggestions are hidden while demo mode is active'**
+  /// **'Tag suggestions are hidden while Guest Mode is on'**
   String get settingsTagSuggestionsHidden;
 
   /// No description provided for @settingsPositivePrefix.
@@ -589,7 +589,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsDemoPrefixes.
   ///
   /// In en, this message translates to:
-  /// **'Demo Prefixes'**
+  /// **'Guest Prompt Tags'**
   String get settingsDemoPrefixes;
 
   /// No description provided for @settingsNotSet.
@@ -619,7 +619,7 @@ abstract class AppLocalizations {
   /// No description provided for @galleryDemoTitle.
   ///
   /// In en, this message translates to:
-  /// **'Gallery (Demo)'**
+  /// **'Gallery (Guest)'**
   String get galleryDemoTitle;
 
   /// No description provided for @gallerySearchTags.
@@ -709,7 +709,7 @@ abstract class AppLocalizations {
   /// No description provided for @galleryNoDemoImages.
   ///
   /// In en, this message translates to:
-  /// **'No demo images selected'**
+  /// **'Your Guest List is empty'**
   String get galleryNoDemoImages;
 
   /// No description provided for @galleryNoFavorites.
@@ -7740,6 +7740,96 @@ abstract class AppLocalizations {
   /// **'The clipboard has no text or image'**
   String get dropNothingToPaste;
 
+  /// No description provided for @guestTurnOnTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on Guest Mode?'**
+  String get guestTurnOnTitle;
+
+  /// No description provided for @guestTurnOnBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your prompts, images and open tools are put away, and come back when you turn it off. What is typed while it\'s on is cleared then, and so are images that were not saved.'**
+  String get guestTurnOnBody;
+
+  /// No description provided for @guestTurnOnPin.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'ll need your PIN to turn it off.'**
+  String get guestTurnOnPin;
+
+  /// No description provided for @guestTurnOnNoPin.
+  ///
+  /// In en, this message translates to:
+  /// **'Without a PIN, anyone can turn it off. A PIN also locks the app when it opens.'**
+  String get guestTurnOnNoPin;
+
+  /// No description provided for @guestTurnOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on'**
+  String get guestTurnOn;
+
+  /// No description provided for @guestListWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'This shows every image in your gallery, not only the Guest List.'**
+  String get guestListWarning;
+
+  /// No description provided for @guestShowAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Show all'**
+  String get guestShowAll;
+
+  /// No description provided for @guestToolHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden while Guest Mode is on. Nothing in it was changed.'**
+  String get guestToolHidden;
+
+  /// No description provided for @guestSettingLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off Guest Mode to change this'**
+  String get guestSettingLocked;
+
+  /// No description provided for @guestListAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to Guest List'**
+  String get guestListAdd;
+
+  /// No description provided for @guestListRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from Guest List'**
+  String get guestListRemove;
+
+  /// No description provided for @guestListAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 image added to the Guest List} other{{count} images added to the Guest List}}'**
+  String guestListAdded(int count);
+
+  /// No description provided for @guestListRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 image removed from the Guest List} other{{count} images removed from the Guest List}}'**
+  String guestListRemoved(int count);
+
+  /// No description provided for @guestListAddAllConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Add 1 image to the Guest List? Guests will see it.} other{Add {count} images to the Guest List? Guests will see all of them.}}'**
+  String guestListAddAllConfirm(int count);
+
+  /// No description provided for @guestListClearConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Remove 1 image from the Guest List?} other{Remove all {count} images from the Guest List?}} The images themselves are kept.'**
+  String guestListClearConfirm(int count);
+
   /// No description provided for @naiMayBeCharged.
   ///
   /// In en, this message translates to:
@@ -7751,6 +7841,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not save the image: {error}'**
   String imageSaveFailed(String error);
+
+  /// No description provided for @guestListReapprove.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 image on your Guest List could not be identified after the update and is hidden from guests. Please add it again.} other{{count} images on your Guest List could not be identified after the update and are hidden from guests. Please add them again.}}'**
+  String guestListReapprove(int count);
 }
 
 class _AppLocalizationsDelegate

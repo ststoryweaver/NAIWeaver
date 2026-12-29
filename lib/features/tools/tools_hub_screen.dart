@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../../core/guest/guest_gate.dart';
 import '../../core/l10n/l10n_extensions.dart';
 import '../../core/services/preferences_service.dart';
 import '../../core/utils/responsive.dart';
@@ -22,6 +23,7 @@ import 'widgets/references_manager.dart';
 import 'ml/widgets/ml_models_manager.dart';
 import '../text_gen/widgets/text_gen_panel.dart';
 import '../characters/widgets/characters_page.dart';
+import '../gallery/providers/gallery_notifier.dart';
 
 class ToolsHubScreen extends StatefulWidget {
   final String? initialToolId;
@@ -286,7 +288,22 @@ class _ToolsHubScreenState extends State<ToolsHubScreen> {
     );
   }
 
+  /// Tools that show the user's own collections and have nothing to offer
+  /// without them. The other tools open empty (see GuestWorkspaceHost).
+  static const _hiddenFromGuests = {
+    'wildcards',
+    'tag_library',
+    'presets',
+    'styles',
+    'characters',
+  };
+
   Widget _buildToolContent() {
+    final guest =
+        context.select<GalleryNotifier?, bool>((g) => g?.demoMode ?? false);
+    if (guest && _hiddenFromGuests.contains(_activeToolId)) {
+      return const GuestHiddenNotice();
+    }
     switch (_activeToolId) {
       case 'wildcards':
         return const WildcardManager();

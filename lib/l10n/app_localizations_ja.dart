@@ -99,7 +99,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsSecurity => 'セキュリティ';
 
   @override
-  String get settingsDemoMode => 'デモモード';
+  String get settingsDemoMode => 'ゲストモード';
 
   @override
   String get settingsLinks => 'リンク';
@@ -236,13 +236,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsIncorrectPin => 'PINが正しくありません';
 
   @override
-  String get settingsDemoModeDesc => 'ギャラリーにデモ用の安全な画像のみ表示します';
+  String get settingsDemoModeDesc => '人に見せるとき用。ゲストリストの画像だけを表示し、自分の作業は隠します';
 
   @override
-  String get settingsSelectDemoImages => 'デモ画像を選択';
+  String get settingsSelectDemoImages => 'ゲストリストを編集';
 
   @override
-  String get settingsTagSuggestionsHidden => 'デモモード中はタグ候補が非表示になります';
+  String get settingsTagSuggestionsHidden => 'ゲストモード中はタグ候補が非表示になります';
 
   @override
   String get settingsPositivePrefix => 'ポジティブプレフィックス';
@@ -257,7 +257,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsEditNegativePrefix => 'ネガティブプレフィックスを編集';
 
   @override
-  String get settingsDemoPrefixes => 'デモプレフィックス';
+  String get settingsDemoPrefixes => 'ゲスト用プロンプトタグ';
 
   @override
   String get settingsNotSet => '（未設定）';
@@ -272,7 +272,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get galleryTitle => 'ギャラリー';
 
   @override
-  String get galleryDemoTitle => 'ギャラリー（デモ）';
+  String get galleryDemoTitle => 'ギャラリー（ゲスト）';
 
   @override
   String get gallerySearchTags => 'タグを検索...';
@@ -321,7 +321,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gallerySortSizeSmallest => 'サイズ（小さい順）';
 
   @override
-  String get galleryNoDemoImages => 'デモ画像が選択されていません';
+  String get galleryNoDemoImages => 'ゲストリストは空です';
 
   @override
   String get galleryNoFavorites => 'お気に入りなし';
@@ -4164,11 +4164,71 @@ class AppLocalizationsJa extends AppLocalizations {
   String get dropNothingToPaste => 'クリップボードにテキストも画像もありません';
 
   @override
+  String get guestTurnOnTitle => 'ゲストモードをオンにしますか？';
+
+  @override
+  String get guestTurnOnBody =>
+      'プロンプト、画像、開いているツールはいったん隠され、オフにすると元に戻ります。オンの間に入力した内容と保存していない画像は、そのとき消去されます。';
+
+  @override
+  String get guestTurnOnPin => 'オフにするにはPINが必要です。';
+
+  @override
+  String get guestTurnOnNoPin =>
+      'PINがないと、誰でもオフにできます。PINを設定すると、アプリの起動時にもロックされます。';
+
+  @override
+  String get guestTurnOn => 'オンにする';
+
+  @override
+  String get guestListWarning => 'ゲストリストだけでなく、ギャラリーのすべての画像が表示されます。';
+
+  @override
+  String get guestShowAll => 'すべて表示';
+
+  @override
+  String get guestToolHidden => 'ゲストモード中は非表示です。内容は変更されていません。';
+
+  @override
+  String get guestSettingLocked => '変更するにはゲストモードをオフにしてください';
+
+  @override
+  String get guestListAdd => 'ゲストリストに追加';
+
+  @override
+  String get guestListRemove => 'ゲストリストから外す';
+
+  @override
+  String guestListAdded(int count) {
+    return '$count枚をゲストリストに追加しました';
+  }
+
+  @override
+  String guestListRemoved(int count) {
+    return '$count枚をゲストリストから外しました';
+  }
+
+  @override
+  String guestListAddAllConfirm(int count) {
+    return '$count枚をゲストリストに追加しますか？ゲストに表示されるようになります。';
+  }
+
+  @override
+  String guestListClearConfirm(int count) {
+    return '$count枚をすべてゲストリストから外しますか？画像は削除されません。';
+  }
+
+  @override
   String get naiMayBeCharged =>
       'NovelAIからの応答を受け取れませんでした。すでに料金が発生している可能性があります。再試行する前にAnlas残高を確認してください。';
 
   @override
   String imageSaveFailed(String error) {
     return '画像を保存できませんでした: $error';
+  }
+
+  @override
+  String guestListReapprove(int count) {
+    return '更新後、ゲストリストの$count枚の画像を特定できなかったため、ゲストには表示されません。もう一度追加してください。';
   }
 }

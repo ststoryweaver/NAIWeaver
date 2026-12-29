@@ -8,6 +8,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../../core/guest/guest_gate.dart';
 import '../../../core/l10n/l10n_extensions.dart';
 import '../../../core/l10n/locale_notifier.dart';
 import '../../../core/services/device_storage.dart';
@@ -329,6 +330,8 @@ class _AppSettingsState extends State<AppSettings> {
 
   Widget _buildApiKeyField(GenerationNotifier notifier, VisionTokens t) {
     final l = context.l;
+    // Not for a guest to read or replace.
+    final locked = context.watch<GalleryNotifier>().demoMode;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -339,14 +342,15 @@ class _AppSettingsState extends State<AppSettings> {
         const SizedBox(height: 8),
         TextField(
           controller: _apiKeyController,
-          obscureText: _isObscured,
+          obscureText: _isObscured || locked,
+          enabled: !locked,
           style: TextStyle(color: t.headerText, fontSize: t.fontSize(12), fontFamily: 'monospace'),
           decoration: InputDecoration(
             filled: true,
             fillColor: t.borderSubtle,
             hintText: l.settingsApiKeyHint,
             hintStyle: TextStyle(color: t.textDisabled),
-            suffixIcon: IconButton(
+            suffixIcon: locked ? null : IconButton(
               icon: Icon(
                 _isObscured ? Icons.visibility_off : Icons.visibility,
                 size: 16,
@@ -365,6 +369,10 @@ class _AppSettingsState extends State<AppSettings> {
           ),
           onChanged: (val) => notifier.updateApiKey(val),
         ),
+        if (locked) ...[
+          const SizedBox(height: 4),
+          _lockedNote(t),
+        ],
       ],
     );
   }
@@ -405,7 +413,9 @@ class _AppSettingsState extends State<AppSettings> {
   String _previewAlbumName() {
     final id = context.read<PreferencesService>().defaultSaveAlbumId;
     if (id == null || id.isEmpty) return '';
-    for (final album in context.read<GalleryNotifier>().albums) {
+    final gallery = context.read<GalleryNotifier>();
+    if (gallery.demoMode) return '';
+    for (final album in gallery.albums) {
       if (album.id == id) return album.name;
     }
     return '';
@@ -967,12 +977,22 @@ class _AppSettingsState extends State<AppSettings> {
     );
   }
 
+  /// Below a setting that cannot be changed while Guest Mode is on.
+  Widget _lockedNote(VisionTokens t) => Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Text(
+          context.l.guestSettingLocked,
+          style: TextStyle(color: t.textSecondary, fontSize: t.fontSize(9)),
+        ),
+      );
+
   Widget _buildShelfToggle({
     required String label,
     required String description,
     required bool value,
     required Function(bool) onChanged,
     required VisionTokens t,
+    bool locked = false,
   }) {
     return Row(
       children: [
@@ -989,12 +1009,13 @@ class _AppSettingsState extends State<AppSettings> {
                 description,
                 style: TextStyle(color: t.textTertiary, fontSize: t.fontSize(9)),
               ),
+              if (locked) _lockedNote(t),
             ],
           ),
         ),
         Switch(
           value: value,
-          onChanged: onChanged,
+          onChanged: locked ? null : onChanged,
           activeThumbColor: t.accent,
           activeTrackColor: t.borderStrong,
           inactiveThumbColor: t.textDisabled,
@@ -1538,6 +1559,8 @@ class _AppSettingsState extends State<AppSettings> {
 
   Widget _buildRememberSessionToggle(VisionTokens t) {
     final prefs = context.read<PreferencesService>();
+    // Turning it off deletes the user's saved session.
+    final locked = context.watch<GalleryNotifier>().demoMode;
     final l = context.l;
     return StatefulBuilder(
       builder: (context, setLocalState) {
@@ -1556,12 +1579,13 @@ class _AppSettingsState extends State<AppSettings> {
                     l.settingsRememberSessionDesc,
                     style: TextStyle(color: t.textTertiary, fontSize: t.fontSize(9)),
                   ),
+                  if (locked) _lockedNote(t),
                 ],
               ),
             ),
             Switch(
               value: prefs.rememberSession,
-              onChanged: (val) async {
+              onChanged: locked ? null : (val) async {
                 final gen = context.read<GenerationNotifier>();
                 await prefs.setRememberSession(val);
                 if (!val) {
@@ -1667,7 +1691,7 @@ class _AppSettingsState extends State<AppSettings> {
     return StatefulBuilder(
       builder: (context, setLocalState) {
         final currentId = prefs.defaultSaveAlbumId;
-        final albums = gallery.albums;
+        final albums = gallery.demoMode ? const [] : gallery.albums;
         return Row(
           children: [
             Expanded(
@@ -1683,10 +1707,12 @@ class _AppSettingsState extends State<AppSettings> {
                     l.settingsSaveToAlbumDesc,
                     style: TextStyle(color: t.textTertiary, fontSize: t.fontSize(9)),
                   ),
+                  if (gallery.demoMode) _lockedNote(t),
                 ],
               ),
             ),
-            DropdownButton<String>(
+            // Its list is the user's album names.
+            if (!gallery.demoMode) DropdownButton<String>(
               value: currentId != null && albums.any((a) => a.id == currentId) ? currentId : null,
               hint: Text(l.commonNone.toUpperCase(), style: TextStyle(color: t.textDisabled, fontSize: t.fontSize(10))),
               dropdownColor: t.surfaceHigh,
@@ -1797,6 +1823,8 @@ class _AppSettingsState extends State<AppSettings> {
 
   Widget _buildPinLockSection(VisionTokens t) {
     final prefs = context.read<PreferencesService>();
+    // A PIN set by a guest would lock the user out of their own app.
+    final guestMode = context.watch<GalleryNotifier>().demoMode;
     final l = context.l;
     return StatefulBuilder(
       builder: (context, setSectionState) {
@@ -1808,6 +1836,7 @@ class _AppSettingsState extends State<AppSettings> {
               label: l.settingsPinLock.toUpperCase(),
               description: l.settingsPinLockDesc,
               value: pinEnabled,
+              locked: guestMode && !pinEnabled,
               onChanged: (_) async {
                 if (!pinEnabled) {
                   final result = await showDialog<bool>(
@@ -1818,10 +1847,14 @@ class _AppSettingsState extends State<AppSettings> {
                     setSectionState(() {});
                   }
                 } else {
-                  final result = await showDialog<bool>(
-                    context: context,
-                    builder: (ctx) => _VerifyPinDialog(prefs: prefs, t: t),
-                  );
+                  // In Guest Mode through the screen that limits wrong tries.
+                  final check = guestMode && hasAppPin(prefs)
+                      ? confirmOwner(context)
+                      : showDialog<bool>(
+                          context: context,
+                          builder: (ctx) => _VerifyPinDialog(prefs: prefs, t: t),
+                        );
+                  final result = await check;
                   if (result == true) {
                     await prefs.setPinEnabled(false);
                     await prefs.setPinHash('');
@@ -1840,6 +1873,7 @@ class _AppSettingsState extends State<AppSettings> {
                 label: l.settingsLockOnResume.toUpperCase(),
                 description: l.settingsLockOnResumeDesc,
                 value: prefs.pinLockOnResume,
+                locked: guestMode,
                 onChanged: (_) async {
                   await prefs.setPinLockOnResume(!prefs.pinLockOnResume);
                   setSectionState(() {});
@@ -1851,6 +1885,7 @@ class _AppSettingsState extends State<AppSettings> {
                 label: l.settingsBiometricUnlock.toUpperCase(),
                 description: l.settingsBiometricUnlockDesc,
                 value: prefs.pinBiometricEnabled,
+                locked: guestMode,
                 onChanged: (_) async {
                   if (!prefs.pinBiometricEnabled) {
                     final auth = LocalAuthentication();
@@ -1882,6 +1917,25 @@ class _AppSettingsState extends State<AppSettings> {
     );
   }
 
+  Future<void> _switchGuestMode(GalleryNotifier gallery, VisionTokens t) async {
+    final turnOn = !gallery.demoMode;
+    final question = turnOn
+        ? showDialog<bool>(
+            context: context,
+            builder: (ctx) => _TurnOnGuestModeDialog(t: t),
+          )
+        : confirmOwner(context);
+    if (await question != true || !mounted || gallery.demoMode == turnOn) {
+      return;
+    }
+    // Files replaced since the last look must not be shown to a guest.
+    if (turnOn) await gallery.reconcileWithDisk();
+    if (!mounted || gallery.demoMode == turnOn) return;
+    // A message still on screen may name a private album or file.
+    ScaffoldMessenger.maybeOf(context)?.clearSnackBars();
+    gallery.demoMode = turnOn;
+  }
+
   Widget _buildDemoModeSection(VisionTokens t) {
     final gallery = context.watch<GalleryNotifier>();
     final prefs = context.read<PreferencesService>();
@@ -1896,16 +1950,17 @@ class _AppSettingsState extends State<AppSettings> {
                 label: l.settingsDemoMode.toUpperCase(),
                 description: l.settingsDemoModeDesc,
                 value: gallery.demoMode,
-                onChanged: (_) {
-                  gallery.demoMode = !gallery.demoMode;
-                },
+                onChanged: (_) => _switchGuestMode(gallery, t),
                 t: t,
               ),
             ),
             IconButton(
               icon: Icon(Icons.settings, size: 18, color: t.textDisabled),
-              onPressed: () => _showDemoPrefixSettings(prefs, t),
-              tooltip: l.settingsEditPositivePrefix,
+              onPressed: () async {
+                if (gallery.demoMode && !await confirmOwner(context)) return;
+                if (mounted) await _showDemoPrefixSettings(prefs, t);
+              },
+              tooltip: l.settingsDemoPrefixes,
               constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
               padding: EdgeInsets.zero,
               splashRadius: 18,
@@ -1914,7 +1969,8 @@ class _AppSettingsState extends State<AppSettings> {
         ),
         const SizedBox(height: 12),
         InkWell(
-          onTap: () {
+          onTap: () async {
+            if (!await confirmShowWholeGallery(context) || !mounted) return;
             Navigator.push(
               context,
               MaterialPageRoute(builder: (context) => const DemoImagePicker()),
@@ -2362,6 +2418,66 @@ class _AppSettingsState extends State<AppSettings> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Says what turning Guest Mode on does, and who can turn it off again.
+class _TurnOnGuestModeDialog extends StatefulWidget {
+  final VisionTokens t;
+  const _TurnOnGuestModeDialog({required this.t});
+
+  @override
+  State<_TurnOnGuestModeDialog> createState() => _TurnOnGuestModeDialogState();
+}
+
+class _TurnOnGuestModeDialogState extends State<_TurnOnGuestModeDialog> {
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.t;
+    final l = context.l;
+    final hasPin = hasAppPin(context.read<PreferencesService>());
+    final style = TextStyle(
+        color: t.textSecondary, fontSize: t.fontSize(11), height: 1.5);
+    Widget button(String label, Color color, VoidCallback onPressed) =>
+        TextButton(
+          onPressed: onPressed,
+          child: Text(label.toUpperCase(),
+              style: TextStyle(color: color, fontSize: t.fontSize(10))),
+        );
+    return AlertDialog(
+      backgroundColor: t.surfaceHigh,
+      title: Text(l.guestTurnOnTitle.toUpperCase(),
+          style: TextStyle(
+              fontSize: t.fontSize(10),
+              letterSpacing: 2,
+              color: t.textSecondary)),
+      constraints: const BoxConstraints(minWidth: 280, maxWidth: 440),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l.guestTurnOnBody, style: style),
+            const SizedBox(height: 12),
+            Text(hasPin ? l.guestTurnOnPin : l.guestTurnOnNoPin,
+                style: style.copyWith(color: t.textPrimary)),
+          ],
+        ),
+      ),
+      actions: [
+        button(l.commonCancel, t.textDisabled,
+            () => Navigator.pop(context, false)),
+        if (!hasPin)
+          button(l.settingsSetPin, t.textPrimary, () async {
+            await showDialog<bool>(
+              context: context,
+              builder: (_) => _SetPinDialog(t: t),
+            );
+            if (mounted) setState(() {});
+          }),
+        button(l.guestTurnOn, t.accent, () => Navigator.pop(context, true)),
+      ],
     );
   }
 }

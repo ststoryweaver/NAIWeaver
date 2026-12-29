@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
+import '../../../../core/guest/guest_prompt_tags.dart';
 import '../../../../core/models/nai_model.dart';
 import '../../../../core/services/nai_cost_estimator.dart';
 import '../../../../core/services/novel_ai_service.dart';
@@ -27,6 +28,7 @@ class EnhanceNotifier extends ChangeNotifier {
   int _job = 0;
   NaiModel _model = NaiModel.fallback;
   EnhanceRenderSettings Function()? _sessionRenderSettings;
+  GuestPromptTags Function()? _guestTagsSource;
 
   static const String defaultNegativePrompt = 'lowres, {bad}, error, fewer, extra, missing, worst quality, jpeg artifacts, bad quality, watermark, unfinished, displeasing, chromatic aberration, signature, extra digits, artistic error, username, scan, [abstract]';
 
@@ -187,6 +189,12 @@ class EnhanceNotifier extends ChangeNotifier {
     _sessionRenderSettings = source;
   }
 
+  /// Where [enhance] gets the Guest Prompt Tags from. They are added to what
+  /// is sent, not to [prompt] or [negativePrompt].
+  void updateGuestTagsSource(GuestPromptTags Function() source) {
+    _guestTagsSource = source;
+  }
+
   Future<void> setSourceImage(Uint8List bytes) async {
     final decoded = await compute(_decodeImageDimensions, bytes);
     if (decoded == null) return;
@@ -268,6 +276,7 @@ class EnhanceNotifier extends ChangeNotifier {
     final source = _sourceImageBytes;
     if (_service == null || source == null) return null;
     final job = ++_job;
+    final guestTags = _guestTagsSource?.call() ?? GuestPromptTags.none;
     _isProcessing = true;
     _error = null;
     _result = null;
@@ -291,14 +300,15 @@ class EnhanceNotifier extends ChangeNotifier {
       // scale to the cap.
       final (outWidth, outHeight) = requestSize;
 
+      final baseNegative = guestTags.applyToNegative(_negativePrompt);
       final effectiveNegative = _styleNegativeContent != null && _styleNegativeContent!.isNotEmpty
-          ? '$_negativePrompt, $_styleNegativeContent'
-          : _negativePrompt;
+          ? '$baseNegative, $_styleNegativeContent'
+          : baseNegative;
 
       final render = _sessionRenderSettings?.call();
 
       final generated = await _service!.generateImage(
-        prompt: _prompt,
+        prompt: guestTags.applyToPrompt(_prompt),
         negativePrompt: effectiveNegative,
         noiseSchedule: render?.noiseSchedule,
         cfgRescale: render?.cfgRescale,

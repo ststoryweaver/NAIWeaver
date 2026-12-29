@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'core/utils/app_snackbar.dart';
 import 'core/widgets/confirm_dialog.dart';
+import 'core/guest/guest_workspace.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -178,6 +179,7 @@ void main() {
     FlutterError.presentError(details);
     debugPrint('FlutterError: ${details.exceptionAsString()}');
   };
+  final guestRoutes = GuestRouteObserver();
   runApp(
     MultiProvider(
       providers: [
@@ -310,7 +312,9 @@ void main() {
           },
         ),
       ],
-      child: Builder(
+      child: GuestWorkspaceHost(
+        routes: guestRoutes,
+        child: Builder(
         builder: (context) {
           final themeNotifier = context.watch<ThemeNotifier>();
           final localeNotifier = context.watch<LocaleNotifier>();
@@ -338,13 +342,17 @@ void main() {
                 GlobalCupertinoLocalizations.delegate,
               ],
               supportedLocales: AppLocalizations.supportedLocales,
+              navigatorObservers: [guestRoutes],
               home: PinLockGate(
                 prefs: preferencesService,
-                child: const SimpleGeneratorApp(),
+                child: PerWorkspace(
+                  builder: (key) => SimpleGeneratorApp(key: key),
+                ),
               ),
             ),
           );
         },
+      ),
       ),
     ),
   );
@@ -364,7 +372,8 @@ class SimpleGeneratorApp extends StatefulWidget {
 class _SimpleGeneratorAppState extends State<SimpleGeneratorApp> with SingleTickerProviderStateMixin {
   late AnimationController _pulseController;
   late Animation<double> _pulseAnimation;
-  late VoidCallback _generationListener;
+  GenerationNotifier? _listenedTo;
+  VoidCallback? _generationListener;
   bool _isTouchingSuggestions = false;
   int _tagSuggestionIndex = -1;
   final FocusNode _globalFocusNode = FocusNode(skipTraversal: true);
@@ -379,9 +388,13 @@ class _SimpleGeneratorAppState extends State<SimpleGeneratorApp> with SingleTick
     );
     _pulseAnimation = Tween<double>(begin: 0.2, end: 1.0).animate(_pulseController);
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       final notifier = context.read<GenerationNotifier>();
-      _generationListener = () => _onGenerationStateChanged(notifier);
-      notifier.addListener(_generationListener);
+      void listener() => _onGenerationStateChanged(notifier);
+      _generationListener = listener;
+      _listenedTo = notifier..addListener(listener);
+      // Back from Guest Mode: a job may still run, or have failed meanwhile.
+      listener();
       _maybeCheckForUpdate();
     });
   }
@@ -641,7 +654,10 @@ class _SimpleGeneratorAppState extends State<SimpleGeneratorApp> with SingleTick
   @override
   void dispose() {
     _globalFocusNode.dispose();
-    context.read<GenerationNotifier>().removeListener(_generationListener);
+    // Kept, not looked up: the one in the tree may be another workspace's now.
+    if (_generationListener != null) {
+      _listenedTo?.removeListener(_generationListener!);
+    }
     _pulseController.dispose();
     super.dispose();
   }

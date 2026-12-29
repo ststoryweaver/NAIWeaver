@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:gal/gal.dart';
 import 'package:provider/provider.dart';
+import '../../../core/guest/guest_gate.dart';
 import '../../../core/l10n/l10n_extensions.dart';
 import '../../../core/services/preferences_service.dart';
 import '../../../core/services/image_exporter.dart';
@@ -305,6 +306,18 @@ class _GalleryScreenState extends State<GalleryScreen> {
 
   void _bulkFavorite(List<GalleryItem> selectedItems) {
     Provider.of<GalleryNotifier>(context, listen: false).addToFavorites(selectedItems);
+    _exitSelectionMode();
+  }
+
+  Future<void> _bulkGuestList(List<GalleryItem> selectedItems) async {
+    final l = context.l;
+    final remove = selectedItems.every((i) => i.isDemoSafe);
+    if (!await toggleGuestList(context, selectedItems) || !mounted) return;
+    showAppSnackBar(
+        context,
+        remove
+            ? l.guestListRemoved(selectedItems.length)
+            : l.guestListAdded(selectedItems.length));
     _exitSelectionMode();
   }
 
@@ -626,7 +639,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
 
   Widget _buildAlbumStrip(GalleryNotifier gallery, bool mobile) {
     final t = context.t;
-    if (gallery.albums.isEmpty && !_isSelectionMode && !gallery.hasClipboard) return const SizedBox.shrink();
+    if (gallery.visibleAlbums.isEmpty && !_isSelectionMode && !gallery.hasClipboard) return const SizedBox.shrink();
 
     return Container(
       height: mobile ? 42 : 34,
@@ -658,12 +671,12 @@ class _GalleryScreenState extends State<GalleryScreen> {
                 _AlbumChip(
                   key: const ValueKey('__all__'),
                   label: context.l.galleryAll.toUpperCase(),
-                  count: gallery.items.length,
+                  count: gallery.visibleItems.length,
                   isActive: gallery.activeAlbumId == null,
                   mobile: mobile,
                   onTap: () => gallery.setActiveAlbum(null),
                 ),
-                for (int i = 0; i < gallery.albums.length; i++)
+                for (int i = 0; i < gallery.visibleAlbums.length; i++)
                   _buildAlbumChip(gallery, i, mobile),
               ],
             ),
@@ -719,7 +732,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
   /// starts from a long-press on touch layouts so a plain horizontal swipe
   /// scrolls the strip. Desktop keeps the immediate mouse drag.
   Widget _buildAlbumChip(GalleryNotifier gallery, int i, bool mobile) {
-    final album = gallery.albums[i];
+    final album = gallery.visibleAlbums[i];
     final chip = _AlbumChip(
       label: album.name,
       count: gallery.albumItemCount(album.id),
@@ -727,6 +740,8 @@ class _GalleryScreenState extends State<GalleryScreen> {
       mobile: mobile,
       onTap: () {
         if (gallery.activeAlbumId == album.id) {
+          // Most of the album may be hidden: not a guest's to rename or delete.
+          if (gallery.demoMode) return;
           _showAlbumOptionsDialog(gallery, album.id, album.name);
         } else {
           gallery.setActiveAlbum(album.id);
@@ -758,7 +773,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
                 style: TextStyle(color: t.textSecondary, fontSize: t.fontSize(mobile ? 12 : 10), letterSpacing: 2, fontWeight: FontWeight.bold),
               ),
             ),
-            for (final album in gallery.albums)
+            for (final album in gallery.visibleAlbums)
               ListTile(
                 leading: Icon(Icons.paste, size: 18, color: t.accentSuccess),
                 title: Text(
@@ -894,7 +909,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
     final t = context.tRead;
     final currentAlbumId = gallery.activeAlbumId;
 
-    if (gallery.albums.isEmpty) {
+    if (gallery.visibleAlbums.isEmpty) {
       // Offer to create one
       _showCreateAlbumDialog(gallery);
       return;
@@ -927,6 +942,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
     final maxCols = mobile ? 4 : 8;
     final minCols = mobile ? 2 : 3;
     final activeItems = gallery.activeItems;
+    tellGuestReapprovals(context, gallery);
 
     return Focus(
       focusNode: _galleryFocusNode,
@@ -1455,6 +1471,14 @@ class _GalleryScreenState extends State<GalleryScreen> {
     final selectedItems =
         _selectedIndices.where((i) => i < items.length).map((i) => items[i]).toList();
     final count = _selectedIndices.length;
+    // Closer together on narrow phones, so that DELETE stays in view.
+    final gap = !mobile
+        ? 8.0
+        : MediaQuery.sizeOf(context).width < 390
+            ? 6.0
+            : 12.0;
+    final onGuestList =
+        selectedItems.isNotEmpty && selectedItems.every((i) => i.isDemoSafe);
 
     return Positioned(
       left: 16,
@@ -1508,7 +1532,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
                     },
                   ),
                 if (count == 2)
-                  SizedBox(width: mobile ? 12 : 8),
+                  SizedBox(width: gap),
                 _ActionButton(
                   icon: Icons.copy,
                   label: context.l.galleryCopy.toUpperCase(),
@@ -1522,7 +1546,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
                     _exitSelectionMode();
                   } : null,
                 ),
-                SizedBox(width: mobile ? 12 : 8),
+                SizedBox(width: gap),
                 if (gallery.hasClipboard && gallery.activeAlbumId != null)
                   _ActionButton(
                     icon: Icons.paste,
@@ -1537,7 +1561,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
                     },
                   ),
                 if (gallery.hasClipboard && gallery.activeAlbumId != null)
-                  SizedBox(width: mobile ? 12 : 8),
+                  SizedBox(width: gap),
                 _ActionButton(
                   icon: Icons.photo_album,
                   label: context.l.galleryAlbum.toUpperCase(),
@@ -1546,7 +1570,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
                   iconOnly: mobile,
                   onTap: count > 0 ? () => _showAddToAlbumDialog(selectedItems) : null,
                 ),
-                SizedBox(width: mobile ? 12 : 8),
+                SizedBox(width: gap),
                 _ActionButton(
                   icon: Icons.save_alt,
                   label: context.l.commonExport.toUpperCase(),
@@ -1555,7 +1579,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
                   iconOnly: mobile,
                   onTap: count > 0 ? () => _bulkExport(selectedItems) : null,
                 ),
-                SizedBox(width: mobile ? 12 : 8),
+                SizedBox(width: gap),
                 if (context.read<MLNotifier>().hasBgRemovalModel)
                   _ActionButton(
                     icon: Icons.content_cut,
@@ -1566,7 +1590,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
                     onTap: count > 0 ? () => _bulkRemoveBg(selectedItems) : null,
                   ),
                 if (context.read<MLNotifier>().hasBgRemovalModel)
-                  SizedBox(width: mobile ? 12 : 8),
+                  SizedBox(width: gap),
                 if (context.read<MLNotifier>().hasUpscaleModel)
                   _ActionButton(
                     icon: Icons.zoom_out_map,
@@ -1577,7 +1601,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
                     onTap: count > 0 ? () => _bulkUpscale(selectedItems) : null,
                   ),
                 if (context.read<MLNotifier>().hasUpscaleModel)
-                  SizedBox(width: mobile ? 12 : 8),
+                  SizedBox(width: gap),
                 if (context.read<GenerationNotifier>().state.apiKey.isNotEmpty)
                   _ActionButton(
                     icon: Icons.cloud_upload_outlined,
@@ -1588,7 +1612,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
                     onTap: count > 0 ? () => _bulkNaiUpscale(selectedItems) : null,
                   ),
                 if (context.read<GenerationNotifier>().state.apiKey.isNotEmpty)
-                  SizedBox(width: mobile ? 12 : 8),
+                  SizedBox(width: gap),
                 if (context.read<MLNotifier>().selectedSegmentationModelId != null && count == 1)
                   _ActionButton(
                     icon: Icons.auto_awesome,
@@ -1599,7 +1623,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
                     onTap: () => _openSegmentation(selectedItems.first),
                   ),
                 if (context.read<MLNotifier>().selectedSegmentationModelId != null && count == 1)
-                  SizedBox(width: mobile ? 12 : 8),
+                  SizedBox(width: gap),
                 // Send to Canvas (single image)
                 if (count == 1)
                   _ActionButton(
@@ -1611,7 +1635,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
                     onTap: () => _openInCanvas(selectedItems.first),
                   ),
                 if (count == 1)
-                  SizedBox(width: mobile ? 12 : 8),
+                  SizedBox(width: gap),
                 _ActionButton(
                   icon: Icons.star,
                   label: context.l.galleryFavorite.toUpperCase(),
@@ -1620,9 +1644,21 @@ class _GalleryScreenState extends State<GalleryScreen> {
                   iconOnly: mobile,
                   onTap: count > 0 ? () => _bulkFavorite(selectedItems) : null,
                 ),
+                SizedBox(width: gap),
+                _ActionButton(
+                  icon: onGuestList ? Icons.person_remove : Icons.person_add,
+                  label: (onGuestList
+                          ? context.l.guestListRemove
+                          : context.l.guestListAdd)
+                      .toUpperCase(),
+                  color: t.accentSuccess,
+                  mobile: mobile,
+                  iconOnly: mobile,
+                  onTap: count > 0 ? () => _bulkGuestList(selectedItems) : null,
+                ),
                 // Remove from album (only when viewing an album)
                 if (context.read<GalleryNotifier>().activeAlbumId != null) ...[
-                  SizedBox(width: mobile ? 12 : 8),
+                  SizedBox(width: gap),
                   _ActionButton(
                     icon: Icons.playlist_remove,
                     label: 'REMOVE',
@@ -1636,7 +1672,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
                     } : null,
                   ),
                 ],
-                SizedBox(width: mobile ? 12 : 8),
+                SizedBox(width: gap),
                 _ActionButton(
                   icon: Icons.delete_outline,
                   label: context.l.commonDelete.toUpperCase(),
@@ -1842,7 +1878,7 @@ class _AddToAlbumSheetState extends State<_AddToAlbumSheet> {
               ],
             ),
           ),
-          for (final album in widget.gallery.albums)
+          for (final album in widget.gallery.visibleAlbums)
             if (album.id != widget.currentAlbumId)
               ListTile(
                 leading: Icon(Icons.photo_album, size: 18, color: t.textDisabled),

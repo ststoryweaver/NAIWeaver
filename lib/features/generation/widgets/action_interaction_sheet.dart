@@ -5,6 +5,7 @@ import '../../../core/theme/vision_tokens.dart';
 import '../../../core/l10n/l10n_extensions.dart';
 import '../../../core/widgets/tag_suggestion_overlay.dart';
 import '../../../core/services/tag_service.dart';
+import '../../../core/utils/tag_suggestion_helper.dart';
 import '../models/nai_character.dart';
 import '../providers/generation_notifier.dart';
 
@@ -119,7 +120,7 @@ class _ActionInteractionSheetState extends State<ActionInteractionSheet> {
     }
     String query = text;
     if (query.startsWith('/f ')) query = query.substring(3);
-    if (query.length < 2) {
+    if (query.length < 2 || TagSuggestionHelper.hiddenByGuestMode) {
       if (_actionSuggestions.isNotEmpty) {
         setState(() => _actionSuggestions = []);
       }

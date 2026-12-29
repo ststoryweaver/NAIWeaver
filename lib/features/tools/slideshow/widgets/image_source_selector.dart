@@ -35,19 +35,35 @@ class ImageSourceSelector extends StatelessWidget {
         _buildRadio(t, ImageSourceType.allImages, l.slideshowAllImages,
             l.slideshowImageCount(gallery.activeItems.length)),
         _buildRadio(t, ImageSourceType.favorites, l.slideshowFavoritesLabel,
-            l.slideshowImageCount(gallery.items.where((i) => i.isFavorite).length)),
+            l.slideshowImageCount(gallery.visibleItems.where((i) => i.isFavorite).length)),
         _buildRadio(t, ImageSourceType.album, l.slideshowAlbumLabel, null),
         if (config.sourceType == ImageSourceType.album) ...[
           const SizedBox(height: 4),
           _buildAlbumDropdown(context, t, gallery),
         ],
         _buildRadio(t, ImageSourceType.custom, l.slideshowCustomSelection,
-            l.slideshowSelectedCount(config.customImageBasenames.length)),
+            l.slideshowSelectedCount(_split(gallery).shown.length)),
         if (config.sourceType == ImageSourceType.custom) ...[
           const SizedBox(height: 4),
           _buildCustomPicker(context, t, gallery),
         ],
       ],
+    );
+  }
+
+  /// The saved selection, split into what may be shown and what Guest Mode
+  /// hides. The hidden names are never counted or listed, but stay in the
+  /// slideshow whatever is changed while it is on.
+  ({Set<String> shown, List<String> hidden}) _split(GalleryNotifier gallery) {
+    if (!gallery.demoMode) {
+      return (shown: config.customImageBasenames.toSet(), hidden: const []);
+    }
+    final visible = {for (final i in gallery.visibleItems) i.basename};
+    return (
+      shown: config.customImageBasenames.where(visible.contains).toSet(),
+      hidden: config.customImageBasenames
+          .where((name) => !visible.contains(name))
+          .toList(),
     );
   }
 
@@ -85,7 +101,7 @@ class ImageSourceSelector extends StatelessWidget {
 
   Widget _buildAlbumDropdown(BuildContext context, VisionTokens t, GalleryNotifier gallery) {
     final l = context.l;
-    final albums = gallery.albums;
+    final albums = gallery.visibleAlbums;
     if (albums.isEmpty) {
       return Padding(
         padding: const EdgeInsets.only(left: 24),
@@ -106,7 +122,10 @@ class ImageSourceSelector extends StatelessWidget {
         ),
         child: DropdownButtonHideUnderline(
           child: DropdownButton<String>(
-            value: config.albumId,
+            // The saved album may be one Guest Mode hides.
+            value: gallery.demoMode && !albums.any((a) => a.id == config.albumId)
+                ? null
+                : config.albumId,
             hint: Text(l.slideshowSelectAlbum,
                 style: TextStyle(
                     color: t.textMinimal, fontSize: t.fontSize(9))),
@@ -131,8 +150,8 @@ class ImageSourceSelector extends StatelessWidget {
 
   Widget _buildCustomPicker(BuildContext context, VisionTokens t, GalleryNotifier gallery) {
     final l = context.l;
-    final selected = config.customImageBasenames.toSet();
-    final allItems = gallery.items;
+    final (shown: selected, :hidden) = _split(gallery);
+    final allItems = gallery.visibleItems;
     return Padding(
       padding: const EdgeInsets.only(left: 24),
       child: Column(
@@ -150,11 +169,13 @@ class ImageSourceSelector extends StatelessWidget {
                 onTap: () {
                   if (selected.length == allItems.length) {
                     onChanged(
-                        config.copyWith(customImageBasenames: []));
+                        config.copyWith(customImageBasenames: hidden));
                   } else {
                     onChanged(config.copyWith(
-                        customImageBasenames:
-                            allItems.map((i) => i.basename).toList()));
+                        customImageBasenames: [
+                          ...hidden,
+                          ...allItems.map((i) => i.basename),
+                        ]));
                   }
                 },
                 child: Text(

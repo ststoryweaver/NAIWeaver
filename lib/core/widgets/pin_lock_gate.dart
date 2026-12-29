@@ -58,30 +58,8 @@ class _PinLockGateState extends State<PinLockGate> with WidgetsBindingObserver {
 
   Future<void> _attemptBiometric() async {
     if (!widget.prefs.pinBiometricEnabled) return;
-    try {
-      final auth = LocalAuthentication();
-      final canCheck = await auth.canCheckBiometrics || await auth.isDeviceSupported();
-      if (!canCheck) return;
-
-      // Check if biometrics are actually enrolled on the device
-      final available = await auth.getAvailableBiometrics();
-      final hasBiometric = available.contains(BiometricType.fingerprint) ||
-          available.contains(BiometricType.face) ||
-          available.contains(BiometricType.strong) ||
-          available.contains(BiometricType.weak);
-
-      final didAuth = await auth.authenticate(
-        localizedReason: 'Unlock NAIWeaver',
-        options: AuthenticationOptions(
-          stickyAuth: true,
-          biometricOnly: hasBiometric,
-        ),
-      );
-      if (didAuth && mounted) {
-        setState(() => _isLocked = false);
-      }
-    } catch (e) {
-      debugPrint('Biometric auth failed: $e');
+    if (await authenticateWithBiometrics() && mounted) {
+      setState(() => _isLocked = false);
     }
   }
 
@@ -110,6 +88,45 @@ class _PinLockGateState extends State<PinLockGate> with WidgetsBindingObserver {
       );
     }
     return widget.child;
+  }
+}
+
+/// Asks for the device's biometrics (or its own lock when none are enrolled).
+/// False when that is not possible, fails or is cancelled.
+Future<bool> authenticateWithBiometrics() async {
+  try {
+    final auth = LocalAuthentication();
+    final canCheck = await auth.canCheckBiometrics || await auth.isDeviceSupported();
+    if (!canCheck) return false;
+
+    // Check if biometrics are actually enrolled on the device
+    final available = await auth.getAvailableBiometrics();
+    final hasBiometric = available.contains(BiometricType.fingerprint) ||
+        available.contains(BiometricType.face) ||
+        available.contains(BiometricType.strong) ||
+        available.contains(BiometricType.weak);
+
+    return await auth.authenticate(
+      localizedReason: 'Unlock NAIWeaver',
+      options: AuthenticationOptions(
+        stickyAuth: true,
+        biometricOnly: hasBiometric,
+      ),
+    );
+  } catch (e) {
+    debugPrint('Biometric auth failed: $e');
+    return false;
+  }
+}
+
+/// Counts wrong PINs, and locks entry for a while after too many.
+class PinAttempts {
+  int failed = 0;
+  DateTime? lockedUntil;
+
+  void reset() {
+    failed = 0;
+    lockedUntil = null;
   }
 }
 
@@ -159,11 +176,15 @@ class PinEntryScreen extends StatefulWidget {
   final VoidCallback onUnlock;
   final VoidCallback? onBiometric;
 
+  /// Pass one to keep counting when the screen is closed and opened again.
+  final PinAttempts? attempts;
+
   const PinEntryScreen({
     super.key,
     required this.prefs,
     required this.onUnlock,
     this.onBiometric,
+    this.attempts,
   });
 
   @override
@@ -174,8 +195,7 @@ class _PinEntryScreenState extends State<PinEntryScreen>
     with SingleTickerProviderStateMixin {
   String _entered = '';
   bool _isError = false;
-  int _failedAttempts = 0;
-  DateTime? _lockedUntil;
+  late final PinAttempts _attempts = widget.attempts ?? PinAttempts();
   Timer? _lockoutTimer;
   late AnimationController _shakeController;
   late Animation<double> _shakeAnimation;
@@ -199,6 +219,7 @@ class _PinEntryScreenState extends State<PinEntryScreen>
         });
       }
     });
+    if (_isLockedOut) _startLockoutTimer();
   }
 
   @override
@@ -209,11 +230,11 @@ class _PinEntryScreenState extends State<PinEntryScreen>
   }
 
   bool get _isLockedOut =>
-      _lockedUntil != null && DateTime.now().isBefore(_lockedUntil!);
+      _attempts.lockedUntil != null && DateTime.now().isBefore(_attempts.lockedUntil!);
 
   int get _lockoutSecondsRemaining {
-    if (_lockedUntil == null) return 0;
-    final remaining = _lockedUntil!.difference(DateTime.now()).inSeconds;
+    if (_attempts.lockedUntil == null) return 0;
+    final remaining = _attempts.lockedUntil!.difference(DateTime.now()).inSeconds;
     return remaining > 0 ? remaining : 0;
   }
 
@@ -243,13 +264,13 @@ class _PinEntryScreenState extends State<PinEntryScreen>
     final enteredHash = verifyPinHash(salt, _entered, version);
 
     if (enteredHash == expectedHash) {
-      _failedAttempts = 0;
+      _attempts.failed = 0;
       widget.onUnlock();
     } else {
-      _failedAttempts++;
-      if (_failedAttempts >= 20) {
-        _lockedUntil = DateTime.now().add(const Duration(seconds: 30));
-        _failedAttempts = 0;
+      _attempts.failed++;
+      if (_attempts.failed >= 20) {
+        _attempts.lockedUntil = DateTime.now().add(const Duration(seconds: 30));
+        _attempts.failed = 0;
         _startLockoutTimer();
       }
       HapticFeedback.heavyImpact();

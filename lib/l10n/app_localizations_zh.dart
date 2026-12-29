@@ -99,7 +99,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsSecurity => '安全';
 
   @override
-  String get settingsDemoMode => '演示模式';
+  String get settingsDemoMode => '访客模式';
 
   @override
   String get settingsLinks => '链接';
@@ -233,13 +233,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsIncorrectPin => 'PIN 错误';
 
   @override
-  String get settingsDemoModeDesc => '图库中仅显示演示安全图片';
+  String get settingsDemoModeDesc => '适合有人在看时使用。只显示访客列表，并把你自己的内容收起来';
 
   @override
-  String get settingsSelectDemoImages => '选择演示图片';
+  String get settingsSelectDemoImages => '编辑访客列表';
 
   @override
-  String get settingsTagSuggestionsHidden => '演示模式开启时标签建议已隐藏';
+  String get settingsTagSuggestionsHidden => '访客模式开启时标签建议已隐藏';
 
   @override
   String get settingsPositivePrefix => '正向前缀';
@@ -254,7 +254,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsEditNegativePrefix => '编辑负向前缀';
 
   @override
-  String get settingsDemoPrefixes => '演示前缀';
+  String get settingsDemoPrefixes => '访客提示词标签';
 
   @override
   String get settingsNotSet => '（未设置）';
@@ -269,7 +269,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get galleryTitle => '图库';
 
   @override
-  String get galleryDemoTitle => '图库（演示）';
+  String get galleryDemoTitle => '图库（访客）';
 
   @override
   String get gallerySearchTags => '搜索标签…';
@@ -318,7 +318,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get gallerySortSizeSmallest => '大小（最小）';
 
   @override
-  String get galleryNoDemoImages => '未选择演示图片';
+  String get galleryNoDemoImages => '访客列表为空';
 
   @override
   String get galleryNoFavorites => '无收藏';
@@ -4143,10 +4143,69 @@ class AppLocalizationsZh extends AppLocalizations {
   String get dropNothingToPaste => '剪贴板中没有文字或图片';
 
   @override
+  String get guestTurnOnTitle => '开启访客模式？';
+
+  @override
+  String get guestTurnOnBody =>
+      '你的提示词、图片和已打开的工具会先收起来，关闭后恢复原样。开启期间输入的内容和未保存的图片会在关闭时清除。';
+
+  @override
+  String get guestTurnOnPin => '关闭时需要输入 PIN。';
+
+  @override
+  String get guestTurnOnNoPin => '没有设置 PIN 时，任何人都可以关闭它。设置 PIN 后，打开应用时也需要输入。';
+
+  @override
+  String get guestTurnOn => '开启';
+
+  @override
+  String get guestListWarning => '这会显示图库中的所有图片，而不只是访客列表。';
+
+  @override
+  String get guestShowAll => '全部显示';
+
+  @override
+  String get guestToolHidden => '访客模式开启时隐藏。其中的内容没有改动。';
+
+  @override
+  String get guestSettingLocked => '关闭访客模式后才能更改';
+
+  @override
+  String get guestListAdd => '加入访客列表';
+
+  @override
+  String get guestListRemove => '移出访客列表';
+
+  @override
+  String guestListAdded(int count) {
+    return '已将 $count 张图片加入访客列表';
+  }
+
+  @override
+  String guestListRemoved(int count) {
+    return '已将 $count 张图片移出访客列表';
+  }
+
+  @override
+  String guestListAddAllConfirm(int count) {
+    return '将 $count 张图片加入访客列表？访客将能看到它们。';
+  }
+
+  @override
+  String guestListClearConfirm(int count) {
+    return '将全部 $count 张图片移出访客列表？图片本身会保留。';
+  }
+
+  @override
   String get naiMayBeCharged => '未收到 NovelAI 的响应，但可能已经扣费。重试前请先检查 Anlas 余额。';
 
   @override
   String imageSaveFailed(String error) {
     return '无法保存图像：$error';
+  }
+
+  @override
+  String guestListReapprove(int count) {
+    return '更新后，访客列表中有 $count 张图片无法确认，已对访客隐藏。请重新加入。';
   }
 }

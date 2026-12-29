@@ -27,9 +27,32 @@ class SlideshowLauncher extends StatefulWidget {
 class _SlideshowLauncherState extends State<SlideshowLauncher> {
   bool _showingEditor = false;
 
+  /// Slideshows listed so far while Guest Mode is on. They stay, also when a
+  /// change to their source leaves them empty for a moment.
+  final Set<String> _listed = {};
+
+  /// What may be listed. While Guest Mode is on a slideshow without a Guest
+  /// List image is left out, name and all, like such an album.
+  List<SlideshowConfig> _visibleConfigs(
+      BuildContext context, SlideshowNotifier notifier) {
+    final gallery = context.watch<GalleryNotifier>();
+    if (!gallery.demoMode) {
+      _listed.clear();
+      return notifier.configs;
+    }
+    final configs = notifier.configs
+        .where((c) =>
+            _listed.contains(c.id) ||
+            notifier.buildPlaylist(c, gallery).isNotEmpty)
+        .toList();
+    _listed.addAll(configs.map((c) => c.id));
+    return configs;
+  }
+
   @override
   Widget build(BuildContext context) {
     final notifier = context.watch<SlideshowNotifier>();
+    final active = _activeConfig(context, notifier);
     final mobile = isMobile(context);
     final t = context.t;
 
@@ -39,10 +62,10 @@ class _SlideshowLauncherState extends State<SlideshowLauncher> {
           _buildHeader(context, notifier, t),
           Divider(height: 1, color: t.textMinimal),
           Expanded(
-            child: _showingEditor && notifier.activeConfig != null
+            child: _showingEditor && active != null
                 ? Column(
                     children: [
-                      _buildMobileEditorBar(notifier, t),
+                      _buildMobileEditorBar(active, t),
                       Expanded(child: _buildEditor(context, notifier, t)),
                     ],
                   )
@@ -69,8 +92,20 @@ class _SlideshowLauncherState extends State<SlideshowLauncher> {
     );
   }
 
-  Widget _buildMobileEditorBar(SlideshowNotifier notifier, VisionTokens t) {
-    final name = notifier.activeConfig?.name.toUpperCase() ?? '';
+  /// The selected slideshow, unless Guest Mode hides it.
+  SlideshowConfig? _activeConfig(
+      BuildContext context, SlideshowNotifier notifier) {
+    final config = notifier.activeConfig;
+    final guest =
+        context.select<GalleryNotifier, bool>((gallery) => gallery.demoMode);
+    if (config == null || !guest) return config;
+    return _visibleConfigs(context, notifier).any((c) => c.id == config.id)
+        ? config
+        : null;
+  }
+
+  Widget _buildMobileEditorBar(SlideshowConfig config, VisionTokens t) {
+    final name = config.name.toUpperCase();
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       color: t.surfaceMid,
@@ -152,6 +187,9 @@ class _SlideshowLauncherState extends State<SlideshowLauncher> {
       BuildContext context, SlideshowNotifier notifier, VisionTokens t,
       {bool fullWidth = false}) {
     final l = context.l;
+    final guest =
+        context.select<GalleryNotifier, bool>((gallery) => gallery.demoMode);
+    final configs = _visibleConfigs(context, notifier);
     return Container(
       width: fullWidth ? double.infinity : 220,
       color: t.surfaceMid,
@@ -171,7 +209,7 @@ class _SlideshowLauncherState extends State<SlideshowLauncher> {
                 IconButton(
                   icon: Icon(Icons.add, size: 14, color: t.secondaryText),
                   onPressed: () {
-                    notifier.createNew();
+                    _listed.add(notifier.createNew().id);
                     _save(context, notifier);
                     if (isMobile(context)) {
                       setState(() => _showingEditor = true);
@@ -186,7 +224,7 @@ class _SlideshowLauncherState extends State<SlideshowLauncher> {
           ),
           Divider(height: 1, color: t.textMinimal),
           Expanded(
-            child: notifier.configs.isEmpty
+            child: configs.isEmpty
                 ? Center(
                     child: Padding(
                       padding: const EdgeInsets.all(24),
@@ -202,9 +240,9 @@ class _SlideshowLauncherState extends State<SlideshowLauncher> {
                     ),
                   )
                 : ListView.builder(
-                    itemCount: notifier.configs.length,
+                    itemCount: configs.length,
                     itemBuilder: (context, index) {
-                      final config = notifier.configs[index];
+                      final config = configs[index];
                       final isSelected =
                           notifier.activeConfig?.id == config.id;
                       return InkWell(
@@ -280,7 +318,8 @@ class _SlideshowLauncherState extends State<SlideshowLauncher> {
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 4),
                                 ),
-                              if (isSelected)
+                              // Not a guest's to delete (like an album).
+                              if (isSelected && !guest)
                                 IconButton(
                                   icon: Icon(Icons.delete_outline,
                                       size: 12, color: t.textDisabled),
@@ -305,7 +344,7 @@ class _SlideshowLauncherState extends State<SlideshowLauncher> {
   Widget _buildEditor(
       BuildContext context, SlideshowNotifier notifier, VisionTokens t) {
     final l = context.l;
-    final config = notifier.activeConfig;
+    final config = _activeConfig(context, notifier);
     if (config == null) {
       return Center(
         child: Text(l.slideshowSelectOrCreate,
@@ -698,7 +737,13 @@ class _SlideshowLauncherState extends State<SlideshowLauncher> {
       case ImageSourceType.favorites:
         return l.slideshowSourceFavorites;
       case ImageSourceType.custom:
-        return l.slideshowSourceCustom(config.customImageBasenames.length);
+        final gallery = context.watch<GalleryNotifier>();
+        if (!gallery.demoMode) {
+          return l.slideshowSourceCustom(config.customImageBasenames.length);
+        }
+        final visible = {for (final i in gallery.visibleItems) i.basename};
+        return l.slideshowSourceCustom(
+            config.customImageBasenames.where(visible.contains).length);
     }
   }
 
