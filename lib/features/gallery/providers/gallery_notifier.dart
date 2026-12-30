@@ -395,6 +395,7 @@ class GalleryNotifier extends ChangeNotifier {
 
   Future<void> _indexMetadata() async {
     for (var item in _items) {
+      if (_disposed) return;
       if (item.prompt == null) {
         final metadata = await getMetadata(item);
         if (metadata != null && metadata.containsKey('Comment')) {
@@ -416,6 +417,7 @@ class GalleryNotifier extends ChangeNotifier {
   Future<void> _recoverOriginalDates() async {
     bool changed = false;
     for (final item in _items) {
+      if (_disposed) return;
       try {
         final metadata = await getMetadata(item);
         if (metadata != null && metadata.containsKey('OriginalDate')) {
@@ -427,7 +429,7 @@ class GalleryNotifier extends ChangeNotifier {
         }
       } catch (_) {}
     }
-    if (changed) notifyListeners();
+    if (changed && !_disposed) notifyListeners();
   }
 
   Future<Map<String, String>?> getMetadata(GalleryItem item) async {

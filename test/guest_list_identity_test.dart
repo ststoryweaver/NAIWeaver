@@ -235,6 +235,7 @@ void main() {
       await g.refresh();
       expect(g.demoSafeCount, 0);
       expect(prefs.demoSafe, isEmpty);
+      g.dispose(); // It may still be reading the images.
     });
 
     test('an approval survives a refresh and a folder switch right after it',
@@ -271,6 +272,23 @@ void main() {
       expect(shown(g), isEmpty, reason: '$delay ms');
     }
   }, timeout: const Timeout(Duration(minutes: 2)));
+
+  test('a closed gallery stops reading its images', () async {
+    for (var i = 0; i < 300; i++) {
+      put('g/$i.png', approved);
+    }
+    final g = GalleryNotifier(outputDir: '${d.path}/g', prefs: prefs);
+    while (g.isLoading) {
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+    }
+    g.dispose();
+    int unread() => g.allItems.where((i) => i.prompt == null).length;
+    await settle(); // For the one being read.
+    final left = unread();
+    expect(left, greaterThan(0));
+    await settle();
+    expect(unread(), left);
+  });
 
   test('an approval survives closing the app at once, for that file only',
       () async {
@@ -527,5 +545,8 @@ void main() {
     final again = GalleryNotifier(outputDir: '${d.path}/g', prefs: prefs);
     await again.refresh();
     expect(again.demoSafeCount, 5000);
+    // Or they go on reading the images while the folder is deleted.
+    g.dispose();
+    again.dispose();
   }, timeout: const Timeout(Duration(minutes: 3)));
 }
