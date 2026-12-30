@@ -34,7 +34,7 @@ void main() {
   File put(String rel, List<int> bytes) => File(p.join(tmp.path, rel))
     ..parent.createSync(recursive: true)
     ..writeAsBytesSync(bytes);
-  String at(String rel) => p.join(tmp.path, rel);
+  String at(String rel) => p.normalize(p.join(tmp.path, rel));
   List<String> names(String rel) => Directory(at(rel))
       .listSync()
       .map((f) => p.basename(f.path))
