@@ -379,6 +379,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get galleryCannotUndo => 'この操作は取り消せません。';
 
   @override
+  String galleryDeleteFailed(int count) {
+    return '$count枚の画像を削除できませんでした。他のアプリで開かれているか、書き込みが禁止されている可能性があります。';
+  }
+
+  @override
   String get galleryCompare => '比較';
 
   @override

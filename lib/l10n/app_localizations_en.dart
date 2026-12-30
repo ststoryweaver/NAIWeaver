@@ -391,6 +391,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get galleryCannotUndo => 'This cannot be undone.';
 
   @override
+  String galleryDeleteFailed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Could not delete $count images. They may be open in another app or write-protected.',
+      one:
+          'Could not delete the image. It may be open in another app or write-protected.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get galleryCompare => 'Compare';
 
   @override

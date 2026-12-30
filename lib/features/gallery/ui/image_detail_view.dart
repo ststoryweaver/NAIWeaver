@@ -916,8 +916,13 @@ class _ImageDetailViewState extends State<ImageDetailView>
                                     confirmColor: t.accentDanger,
                                   );
                                   if (!context.mounted || confirm != true) return;
-                                  await Provider.of<GalleryNotifier>(context, listen: false)
-                                      .deleteItem(item);
+                                  final root = rootContextOf(context);
+                                  if (!await gallery.deleteItem(item)) {
+                                    if (root.mounted) {
+                                      showErrorSnackBar(root, root.l.galleryDeleteFailed(1));
+                                    }
+                                    return;
+                                  }
                                   if (!context.mounted) return;
                                   final newItems = Provider.of<GalleryNotifier>(context, listen: false).activeItems;
                                   if (newItems.isEmpty) {

@@ -802,6 +802,12 @@ abstract class AppLocalizations {
   /// **'This cannot be undone.'**
   String get galleryCannotUndo;
 
+  /// No description provided for @galleryDeleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Could not delete the image. It may be open in another app or write-protected.} other{Could not delete {count} images. They may be open in another app or write-protected.}}'**
+  String galleryDeleteFailed(int count);
+
   /// No description provided for @galleryCompare.
   ///
   /// In en, this message translates to:

@@ -121,6 +121,7 @@
   "galleryAddToAlbum": "アルバムに追加",
   "galleryDeleteCount": "{count}枚の画像を削除しますか？",
   "galleryCannotUndo": "この操作は取り消せません。",
+  "galleryDeleteFailed": "{count}枚の画像を削除できませんでした。他のアプリで開かれているか、書き込みが禁止されている可能性があります。",
   "galleryCompare": "比較",
   "galleryCopy": "コピー",
   "galleryCopiedToClipboard": "クリップボードにコピーしました",

@@ -128,6 +128,8 @@
   "galleryDeleteCount": "Delete {count} images?",
   "@galleryDeleteCount": { "placeholders": { "count": { "type": "int" } } },
   "galleryCannotUndo": "This cannot be undone.",
+  "galleryDeleteFailed": "{count, plural, =1{Could not delete the image. It may be open in another app or write-protected.} other{Could not delete {count} images. They may be open in another app or write-protected.}}",
+  "@galleryDeleteFailed": { "placeholders": { "count": { "type": "int" } } },
   "galleryCompare": "Compare",
   "galleryCopy": "Copy",
   "galleryCopiedToClipboard": "Copied to clipboard",

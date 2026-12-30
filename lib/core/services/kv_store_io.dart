@@ -65,15 +65,21 @@ Future<void> writeFileBytes(String path, List<int> bytes) =>
 
 int _tmpCounter = 0;
 
-/// Waits before each retry of a rename that Windows refused. Six attempts
-/// over about a second.
-const List<Duration> defaultRenameRetryDelays = [
+/// Waits before each retry of a rename or delete that Windows refused. Six
+/// attempts over about a second.
+const List<Duration> fileRetryDelays = [
   Duration(milliseconds: 50),
   Duration(milliseconds: 100),
   Duration(milliseconds: 150),
   Duration(milliseconds: 250),
   Duration(milliseconds: 450),
 ];
+
+/// Whether Windows refused with [error] because the file is open, in this app
+/// or another one, which is usually over in a moment. Elsewhere an open file
+/// can be deleted, and a refusal is final.
+bool isFileInUse(Object error) =>
+    error is PathAccessException && !kIsWeb && Platform.isWindows;
 
 /// Temp files older than this are leftovers from a crashed write (no write
 /// takes this long), so the next write to the same target removes them.
@@ -107,7 +113,7 @@ Future<void> writeFileAtomic(
   String path,
   Future<void> Function(File tmp) write, {
   @visibleForTesting Future<void> Function(File tmp, String path)? rename,
-  List<Duration> retryDelays = defaultRenameRetryDelays,
+  List<Duration> retryDelays = fileRetryDelays,
 }) {
   final previous = _writeQueue[path] ?? Future<void>.value();
   final result = previous.then((_) => _writeAtomicNow(

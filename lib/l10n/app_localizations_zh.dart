@@ -376,6 +376,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get galleryCannotUndo => '此操作无法撤销。';
 
   @override
+  String galleryDeleteFailed(int count) {
+    return '无法删除 $count 张图片。图片可能正被其他应用打开，或没有写入权限。';
+  }
+
+  @override
   String get galleryCompare => '对比';
 
   @override

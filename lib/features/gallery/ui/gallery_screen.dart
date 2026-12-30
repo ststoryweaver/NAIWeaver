@@ -299,9 +299,15 @@ class _GalleryScreenState extends State<GalleryScreen> {
       messageFontSize: isMobile(context) ? t.fontSize(12) : null,
     );
     if (!mounted || confirm != true) return;
-    await Provider.of<GalleryNotifier>(context, listen: false).deleteItems(selectedItems);
-    if (!mounted) return;
+    final gallery = context.read<GalleryNotifier>();
+    final root = rootContextOf(context);
+    // Before the images go: the selection is a list of positions, which would
+    // stand for other images then.
     _exitSelectionMode();
+    final failed = await gallery.deleteItems(selectedItems);
+    if (failed.isNotEmpty && root.mounted) {
+      showErrorSnackBar(root, root.l.galleryDeleteFailed(failed.length));
+    }
   }
 
   void _bulkFavorite(List<GalleryItem> selectedItems) {

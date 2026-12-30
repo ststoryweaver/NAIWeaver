@@ -2,6 +2,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:path/path.dart' as p;
+import '../../../core/services/kv_store_io.dart'
+    show fileRetryDelays, isFileInUse;
 import '../../../core/services/preferences_service.dart';
 import '../../../core/utils/image_utils.dart';
 import '../../../core/utils/unique_file_path.dart';
@@ -442,7 +444,9 @@ class GalleryNotifier extends ChangeNotifier {
     }
   }
 
-  Future<void> deleteItem(GalleryItem item) => deleteItems([item]);
+  /// [deleteItems] for one image. False when it could not be deleted.
+  Future<bool> deleteItem(GalleryItem item) async =>
+      (await deleteItems([item])).isEmpty;
 
   void addFile(File file, DateTime date, {String? albumId}) {
     // Evict any cached decode for this path. Flutter's FileImage caches by
@@ -828,25 +832,46 @@ class GalleryNotifier extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> deleteItems(List<GalleryItem> items) async {
-    for (final item in items) {
-      try {
-        if (await item.file.exists()) await item.file.delete();
-      } catch (e) {
-        debugPrint("Error deleting file: $e");
-        continue; // Still there, so it keeps its approval and favorite.
+  /// Deletes the files of [items] and returns the images that could not be
+  /// deleted. Those keep their place, approval and favorite.
+  ///
+  /// Windows refuses to delete an open file, and the app itself has one open
+  /// while it reads the metadata or takes the fingerprint, so files in use are
+  /// tried again. All of them share the waits: a folder that refuses every
+  /// delete takes a second, not a second per image.
+  Future<List<GalleryItem>> deleteItems(List<GalleryItem> items) async {
+    final failed = <GalleryItem>[];
+    var left = items;
+    for (var attempt = 0; left.isNotEmpty; attempt++) {
+      if (attempt > 0) await Future<void>.delayed(fileRetryDelays[attempt - 1]);
+      final inUse = <GalleryItem>[];
+      for (final item in left) {
+        try {
+          if (await item.file.exists()) await item.file.delete();
+        } catch (e) {
+          if (attempt < fileRetryDelays.length && isFileInUse(e)) {
+            inUse.add(item);
+          } else {
+            debugPrint("Error deleting file: $e");
+            failed.add(item);
+          }
+          continue;
+        }
+        try {
+          await CanvasGalleryService.deleteSidecars(item.file.path);
+        } catch (e) {
+          debugPrint("Error deleting canvas sidecars: $e");
+        }
+        _forgetDeleted(item);
       }
-      try {
-        await CanvasGalleryService.deleteSidecars(item.file.path);
-      } catch (e) {
-        debugPrint("Error deleting canvas sidecars: $e");
-      }
-      _forgetDeleted(item);
+      left = inUse;
+      // Before any wait, so that no deleted image is listed meanwhile.
+      _prefs.setFavorites(_favorites);
+      _applyGuestList();
+      _saveGuestList();
+      if (!_disposed) notifyListeners();
     }
-    _prefs.setFavorites(_favorites);
-    _applyGuestList();
-    _saveGuestList();
-    notifyListeners();
+    return failed;
   }
 
   /// Removes a deleted [item] with its approval and favorite. Another image with

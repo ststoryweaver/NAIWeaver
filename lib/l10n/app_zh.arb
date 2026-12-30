@@ -128,6 +128,8 @@
   "galleryDeleteCount": "删除 {count} 张图片？",
   "@galleryDeleteCount": { "placeholders": { "count": { "type": "int" } } },
   "galleryCannotUndo": "此操作无法撤销。",
+  "galleryDeleteFailed": "无法删除 {count} 张图片。图片可能正被其他应用打开，或没有写入权限。",
+  "@galleryDeleteFailed": { "placeholders": { "count": { "type": "int" } } },
   "galleryCompare": "对比",
   "galleryCopy": "复制",
   "galleryCopiedToClipboard": "已复制到剪贴板",
