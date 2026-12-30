@@ -200,6 +200,21 @@ void main() {
       expect(prefs.demoSafe, isEmpty);
     });
 
+    test('saving an image does not stop the reading of the others', () async {
+      for (var i = 0; i < 20; i++) {
+        put('g/$i.png');
+      }
+      final g = GalleryNotifier(outputDir: '${d.path}/g', prefs: prefs);
+      while (g.isLoading) {
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+      }
+      expect(g.allItems.where((i) => i.prompt == null), isNotEmpty);
+      g.addFile(put('g/new.png'), DateTime.now());
+      await settle();
+      expect(g.allItems, hasLength(21));
+      expect(g.allItems.where((i) => i.prompt == null), isEmpty);
+    });
+
     test('a slow scan of the previous folder does not win', () async {
       for (var i = 0; i < 400; i++) {
         put('big/$i.png');

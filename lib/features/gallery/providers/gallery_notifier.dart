@@ -394,7 +394,8 @@ class GalleryNotifier extends ChangeNotifier {
   }
 
   Future<void> _indexMetadata() async {
-    for (var item in _items) {
+    // A copy: images are added to the list while these are read.
+    for (var item in List.of(_items)) {
       if (_disposed) return;
       if (item.prompt == null) {
         final metadata = await getMetadata(item);
@@ -416,7 +417,7 @@ class GalleryNotifier extends ChangeNotifier {
   /// (e.g., some Android versions) by reading the embedded chunk.
   Future<void> _recoverOriginalDates() async {
     bool changed = false;
-    for (final item in _items) {
+    for (final item in List.of(_items)) {
       if (_disposed) return;
       try {
         final metadata = await getMetadata(item);
