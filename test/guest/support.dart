@@ -11,6 +11,7 @@ import 'package:naiweaver/core/jukebox/providers/jukebox_notifier.dart';
 import 'package:naiweaver/core/l10n/locale_notifier.dart';
 import 'package:naiweaver/core/ml/ml_notifier.dart';
 import 'package:naiweaver/core/providers/reference_library_notifier.dart';
+import 'package:naiweaver/core/services/kv_store_io.dart' show pendingWrites;
 import 'package:naiweaver/core/models/nai_model.dart';
 import 'package:naiweaver/core/services/novel_ai_service.dart';
 import 'package:naiweaver/core/services/path_service.dart';
@@ -40,6 +41,7 @@ import 'package:naiweaver/features/tools/slideshow/providers/slideshow_notifier.
 import 'package:naiweaver/features/vibe_transfer/providers/vibe_transfer_notifier.dart';
 import 'package:naiweaver/l10n/app_localizations.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -260,5 +262,13 @@ class GuestApp {
       await settle(tester);
     }
     await tester.pump(const Duration(seconds: 30));
+    // A save started by one of those timers goes on only while the test pumps,
+    // one step each time. Left halfway it would keep its file open, and Windows
+    // does not delete the folder of an open file.
+    bool saving() => pendingWrites.any((path) => p.isWithin(dir.path, path));
+    for (var i = 0; i < 250 && saving(); i++) {
+      await settle(tester, rounds: 1);
+    }
+    expect(saving(), isFalse, reason: 'a save never finished');
   }
 }

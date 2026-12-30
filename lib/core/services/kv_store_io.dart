@@ -89,6 +89,10 @@ const Duration staleTempAge = Duration(hours: 1);
 /// time, in call order, and the last call wins.
 final Map<String, Future<void>> _writeQueue = {};
 
+/// The files being written right now.
+@visibleForTesting
+Iterable<String> get pendingWrites => _writeQueue.keys;
+
 /// Targets whose stale temp siblings were already swept this session.
 final Set<String> _swept = {};
 
