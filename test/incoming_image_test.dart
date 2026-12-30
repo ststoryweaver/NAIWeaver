@@ -120,6 +120,21 @@ class _FakeClipboard implements ImageClipboard {
   Future<Uint8List?> picture() async => image;
 }
 
+/// The real service, which also says whether a file is being read.
+class _Reads extends IncomingImageService {
+  int open = 0;
+
+  @override
+  Future<IncomingResult> read(IncomingFile file) async {
+    open++;
+    try {
+      return await super.read(file);
+    } finally {
+      open--;
+    }
+  }
+}
+
 class _App {
   final WidgetTester tester;
   final Directory dir;
@@ -131,6 +146,7 @@ class _App {
   final img2img = Img2ImgNotifier();
   final tools = DirectorToolsNotifier();
   final clipboard = _FakeClipboard();
+  final reads = _Reads();
   String? clipboardText;
 
   _App(this.tester, this.dir, this.gen, this.prefs, this.service) {
@@ -193,7 +209,7 @@ class _App {
       ),
     );
 
-    final handler = IncomingImageHandler();
+    final handler = IncomingImageHandler(service: app.reads);
     await tester.pumpWidget(
       MultiProvider(
         providers: [
@@ -256,13 +272,17 @@ class _App {
     await settle(12 + 8 * paths.length);
   }
 
-  /// Lets isolates and file reads finish, then the animations.
+  /// Lets isolates and file reads finish, then the animations. A read takes as
+  /// long as the machine needs, so the [rounds] count from the end of it.
   Future<void> settle([int rounds = 12]) async {
-    for (var i = 0; i < rounds; i++) {
+    var left = rounds;
+    for (var i = 0; left > 0; i++) {
+      expect(i, lessThan(1000), reason: 'a file is still being read');
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 40)),
       );
       await tester.pump(const Duration(milliseconds: 100));
+      left = reads.open > 0 ? rounds : left - 1;
     }
   }
 
