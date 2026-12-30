@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:naiweaver/core/services/kv_store_io.dart'
+    show fileRetryDelays;
 import 'package:naiweaver/core/services/output_migration_service.dart';
 import 'package:naiweaver/core/services/preferences_service.dart';
 import 'package:naiweaver/core/utils/migration_planner.dart';
@@ -35,6 +37,19 @@ void main() {
   File put(String rel) => File('${d.path}/$rel')
     ..parent.createSync(recursive: true)
     ..writeAsBytesSync(png);
+
+  /// Deletes [f] as another program would: on Windows only once the app does
+  /// not have it open.
+  Future<void> deleteOutside(File f) async {
+    for (final wait in fileRetryDelays) {
+      try {
+        return f.deleteSync();
+      } on PathAccessException {
+        await Future<void>.delayed(wait);
+      }
+    }
+    f.deleteSync();
+  }
 
   Future<GalleryNotifier> gallery([String dir = 'g']) async {
     final g = GalleryNotifier(outputDir: '${d.path}/$dir', prefs: prefs);
@@ -71,7 +86,7 @@ void main() {
         final g = await gallery();
         g.addToDemoSafe(g.allItems);
         g.addToFavorites(g.allItems);
-        f.deleteSync();
+        await deleteOutside(f);
         await delete(g, g.allItems.single);
         expect(g.allItems, isEmpty);
         expect(prefs.demoSafe, isEmpty);
@@ -152,7 +167,7 @@ void main() {
       g.addToDemoSafe(g.allItems);
       g.addToFavorites(g.allItems);
       await settle();
-      f.deleteSync();
+      await deleteOutside(f);
       await g.refresh();
       expect(g.demoSafeCount, 0);
       expect(prefs.favorites, {'x.png'});
