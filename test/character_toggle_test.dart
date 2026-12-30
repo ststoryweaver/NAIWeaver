@@ -32,6 +32,8 @@ import 'package:naiweaver/l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'finish_saves.dart';
+
 NaiCharacter _char(String prompt, {bool enabled = true, String? uc}) =>
     NaiCharacter(
       name: prompt.toUpperCase(),
@@ -413,7 +415,7 @@ void main() {
         testWidgets(name, (tester) async {
           await body(tester);
           await tester.pumpWidget(const SizedBox());
-          await tester.pump(const Duration(seconds: 30));
+          await finishSaves(tester);
         });
 
     Future<_App> pump(

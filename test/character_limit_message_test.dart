@@ -30,6 +30,8 @@ import 'package:naiweaver/main.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'finish_saves.dart';
+
 /// Never touches the network.
 class _Service implements NovelAIService {
   @override
@@ -157,11 +159,20 @@ void main() {
       expect(find.text(message), findsOneWidget);
       expect(gen.state.characters, hasLength(model.maxCharacters));
 
+      // It reports what the device can do some time after the start.
+      final ml = tester
+          .element(find.byType(SimpleGeneratorApp))
+          .read<MLNotifier>();
+      for (var i = 0; i < 250 && ml.deviceCapabilities == null; i++) {
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await tester.pump(const Duration(milliseconds: 100));
+      }
       await tester.pumpWidget(const SizedBox());
       // The main screen looks up a provider while it is being disposed. The
       // app never removes that screen, so only a test can see it.
       tester.takeException();
-      await tester.pump(const Duration(seconds: 30));
+      await finishSaves(tester);
     });
   }
 }

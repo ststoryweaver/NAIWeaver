@@ -34,6 +34,8 @@ import 'package:naiweaver/l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'finish_saves.dart';
+
 /// Never touches the network.
 class _Service implements NovelAIService {
   @override
@@ -127,7 +129,7 @@ void _test(String name, WidgetTesterCallback body, {TestVariant<Object?>? on}) =
     testWidgets(name, variant: on ?? const DefaultTestVariant(), (tester) async {
       await body(tester);
       await tester.pumpWidget(const SizedBox());
-      await tester.pump(const Duration(seconds: 30));
+      await finishSaves(tester);
     });
 
 /// The field at [index] of its kind, whatever its text is by now.

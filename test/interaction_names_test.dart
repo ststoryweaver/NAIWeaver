@@ -29,6 +29,8 @@ import 'package:naiweaver/l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'finish_saves.dart';
+
 List<NaiCharacter> _cast(int n) => [
   for (var i = 0; i < n; i++)
     NaiCharacter(
@@ -464,7 +466,7 @@ void main() {
         testWidgets(name, (tester) async {
           await body(tester);
           await tester.pumpWidget(const SizedBox());
-          await tester.pump(const Duration(seconds: 30));
+          await finishSaves(tester);
         });
 
     Future<GenerationNotifier> pump(

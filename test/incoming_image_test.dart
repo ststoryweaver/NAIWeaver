@@ -33,6 +33,8 @@ import 'package:naiweaver/l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'finish_saves.dart';
+
 Uint8List _png([int w = 40, int h = 24]) {
   final image = img.Image(width: w, height: h);
   img.fill(image, color: img.ColorRgb8(200, 100, 50));
@@ -316,7 +318,7 @@ void _testApp(String name, Future<void> Function(WidgetTester) body) {
   testWidgets(name, (tester) async {
     await body(tester);
     await tester.pumpWidget(const SizedBox());
-    await tester.pump(const Duration(seconds: 30));
+    await finishSaves(tester);
   });
 }
 
