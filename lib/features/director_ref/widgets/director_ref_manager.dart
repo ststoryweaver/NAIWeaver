@@ -51,10 +51,23 @@ class _DirectorRefManagerState extends State<DirectorRefManager> {
         ...library.vibeTransfers.map((v) => v.tags),
       ]).map((e) => e.key).toList(),
       accent: context.tRead.accentRefCharacter,
+      title: context.l.refEditSavedReference,
+      types: [
+        for (final type in DirectorReferenceType.values)
+          (label: _localizedRefType(context, type), color: _colorForType(type))
+      ],
+      type: saved.reference.type.index,
     );
     if (edit == null || !mounted) return;
-    final ok = await library
-        .updateDirectorRef(saved.copyWith(name: edit.name, tags: edit.tags));
+    final type = DirectorReferenceType.values[edit.type];
+    final ok = await library.updateDirectorRef(saved.copyWith(
+      name: edit.name,
+      tags: edit.tags,
+      // A new type starts from its own "Prefer same outfit" default.
+      reference: type == saved.reference.type
+          ? null
+          : saved.reference.copyWith(type: type, clearPreferSameOutfit: true),
+    ));
     if (!ok && mounted) showLibraryReadOnlySnackBar(context);
   }
 
@@ -421,6 +434,19 @@ String _localizedRefType(BuildContext context, DirectorReferenceType type) {
   }
 }
 
+Color _colorForType(DirectorReferenceType type) {
+  switch (type) {
+    case DirectorReferenceType.character:
+      return Colors.cyanAccent;
+    case DirectorReferenceType.style:
+      return const Color(0xFFFF00FF);
+    case DirectorReferenceType.characterAndStyle:
+      return const Color(0xFFFFD700);
+    case DirectorReferenceType.outfit:
+      return Colors.lightGreenAccent;
+  }
+}
+
 class _ReferenceCard extends StatelessWidget {
   final DirectorReference reference;
   final NaiCaps caps;
@@ -441,19 +467,6 @@ class _ReferenceCard extends StatelessWidget {
     required this.onRemove,
     required this.onSave,
   });
-
-  Color _colorForType(DirectorReferenceType type) {
-    switch (type) {
-      case DirectorReferenceType.character:
-        return Colors.cyanAccent;
-      case DirectorReferenceType.style:
-        return const Color(0xFFFF00FF);
-      case DirectorReferenceType.characterAndStyle:
-        return const Color(0xFFFFD700);
-      case DirectorReferenceType.outfit:
-        return Colors.lightGreenAccent;
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -636,7 +649,7 @@ class _SavedRefCard extends StatelessWidget {
     final mobile = isMobile(context);
     final thumbSize = mobile ? 48.0 : 56.0;
 
-    // Long-press anywhere on the card edits name and tags.
+    // Long-press anywhere on the card edits name, type and tags.
     return GestureDetector(
       onLongPress: onEdit,
       child: Container(
@@ -709,7 +722,7 @@ class _SavedRefCard extends StatelessWidget {
               ),
             ),
             Tooltip(
-              message: context.l.refEditSaved,
+              message: context.l.refEditSavedReference,
               child: GestureDetector(
                 onTap: onEdit,
                 child: Padding(

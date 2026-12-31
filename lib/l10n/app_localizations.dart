@@ -2620,6 +2620,12 @@ abstract class AppLocalizations {
   /// **'EDIT NAME & TAGS'**
   String get refEditSaved;
 
+  /// No description provided for @refEditSavedReference.
+  ///
+  /// In en, this message translates to:
+  /// **'EDIT NAME, TYPE & TAGS'**
+  String get refEditSavedReference;
+
   /// No description provided for @refTagsLabel.
   ///
   /// In en, this message translates to:

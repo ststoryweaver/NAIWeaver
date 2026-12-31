@@ -1359,6 +1359,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get refEditSaved => '名前とタグを編集';
 
   @override
+  String get refEditSavedReference => '名前・タイプ・タグを編集';
+
+  @override
   String get refTagsLabel => 'タグ';
 
   @override

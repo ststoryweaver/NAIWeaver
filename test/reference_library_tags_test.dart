@@ -308,7 +308,7 @@ void main() {
 
       await tester.longPress(find.text('Mikasa'));
       await tester.pumpAndSettle();
-      expect(find.text('EDIT NAME & TAGS'), findsOneWidget);
+      expect(find.text('EDIT NAME, TYPE & TAGS'), findsOneWidget);
       // Existing library tags are offered as one-tap suggestions.
       await tester.tap(find.text('+ anime'));
       await tester.pumpAndSettle();
@@ -329,6 +329,62 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Ichigo'), findsNothing);
       expect(find.text('Mikasa'), findsOneWidget);
+    });
+
+    testWidgets('the type of a saved reference can be changed', (tester) async {
+      tester.view.physicalSize = const Size(1000, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final saved = ref('Mikasa', tags: ['anime']);
+      final storage = MemoryStorage(ReferenceLibrary(directorRefs: [
+        saved.copyWith(
+            reference: saved.reference
+                .copyWith(strength: 0.7, preferSameOutfit: true)),
+      ]));
+      final library = ReferenceLibraryNotifier(storage);
+      await tester.pumpWidget(MultiProvider(
+        providers: [
+          ChangeNotifierProvider(
+              create: (_) => ThemeNotifier(
+                  PreferencesService(prefs, const FlutterSecureStorage()))),
+          ChangeNotifierProvider.value(value: library),
+          ChangeNotifierProvider(create: (_) => DirectorRefNotifier()),
+        ],
+        child: const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: DirectorRefManager()),
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      Future<void> edit(String? type) async {
+        await tester.tap(find.byIcon(Icons.sell_outlined));
+        await tester.pumpAndSettle();
+        if (type != null) await tester.tap(find.text(type));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('SAVE'));
+        await tester.pumpAndSettle();
+        await library.flush();
+      }
+
+      // Saving without touching the type leaves the reference as it was.
+      await edit(null);
+      var entry = storage.stored.directorRefs.single;
+      expect(entry.reference.type, DirectorReferenceType.character);
+      expect(entry.reference.preferSameOutfit, isTrue);
+
+      await edit('OUTFIT');
+      entry = storage.stored.directorRefs.single;
+      expect(entry.reference.type, DirectorReferenceType.outfit);
+      expect(entry.reference.preferSameOutfit, isNull);
+      expect(entry.reference.strength, 0.7);
+      expect(entry.id, saved.id);
+      expect(entry.name, 'Mikasa');
+      expect(entry.tags, ['anime']);
+      expect(find.textContaining('OUTFIT'), findsOneWidget);
     });
 
     testWidgets('vibe manager filters and reorders within a filtered view',

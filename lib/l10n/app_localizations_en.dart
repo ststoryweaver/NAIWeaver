@@ -1398,6 +1398,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get refEditSaved => 'EDIT NAME & TAGS';
 
   @override
+  String get refEditSavedReference => 'EDIT NAME, TYPE & TAGS';
+
+  @override
   String get refTagsLabel => 'TAGS';
 
   @override

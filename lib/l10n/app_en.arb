@@ -475,6 +475,7 @@
   "refClearFilters": "Clear search and tag filters",
   "refNoMatches": "Nothing matches this search",
   "refEditSaved": "EDIT NAME & TAGS",
+  "refEditSavedReference": "EDIT NAME, TYPE & TAGS",
   "refTagsLabel": "TAGS",
   "refAddTagHint": "Add tags, separated by commas or Enter",
 

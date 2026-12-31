@@ -111,11 +111,16 @@ class SavedDirectorRef {
   })  : id = id ?? newLibraryEntryId(),
         tags = List.unmodifiable(normalizeTags(tags));
 
-  SavedDirectorRef copyWith({String? id, String? name, List<String>? tags}) =>
+  SavedDirectorRef copyWith({
+    String? id,
+    String? name,
+    DirectorReference? reference,
+    List<String>? tags,
+  }) =>
       SavedDirectorRef(
         id: id ?? this.id,
         name: name ?? this.name,
-        reference: reference,
+        reference: reference ?? this.reference,
         savedAt: savedAt,
         tags: tags ?? this.tags,
       );

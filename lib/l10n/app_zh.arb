@@ -472,6 +472,7 @@
   "refClearFilters": "清除搜索和标签筛选",
   "refNoMatches": "没有符合搜索条件的项目",
   "refEditSaved": "编辑名称和标签",
+  "refEditSavedReference": "编辑名称、类型和标签",
   "refTagsLabel": "标签",
   "refAddTagHint": "添加标签（用逗号或回车分隔）",
 

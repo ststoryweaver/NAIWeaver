@@ -309,17 +309,25 @@ final RegExp _tagSeparators = RegExp('[,、，]');
 class LibraryEntryEdit {
   final String name;
   final List<String> tags;
-  const LibraryEntryEdit(this.name, this.tags);
+
+  /// Index into the `types` the editor was given; 0 without any.
+  final int type;
+  const LibraryEntryEdit(this.name, this.tags, this.type);
 }
 
 /// Dialog to rename a saved entry and edit its tags. [suggestions] are tags
 /// already used elsewhere in the library, offered as one-tap additions.
+/// [types], for entries that have one, are offered as a choice that starts at
+/// index [type].
 Future<LibraryEntryEdit?> showLibraryEntryEditor(
   BuildContext context, {
   required String name,
   required List<String> tags,
   required List<String> suggestions,
   required Color accent,
+  String? title,
+  List<({String label, Color color})> types = const [],
+  int type = 0,
 }) {
   return showDialog<LibraryEntryEdit>(
     context: context,
@@ -328,6 +336,9 @@ Future<LibraryEntryEdit?> showLibraryEntryEditor(
       tags: tags,
       suggestions: suggestions,
       accent: accent,
+      title: title,
+      types: types,
+      type: type,
     ),
   );
 }
@@ -337,12 +348,18 @@ class _LibraryEntryEditor extends StatefulWidget {
   final List<String> tags;
   final List<String> suggestions;
   final Color accent;
+  final String? title;
+  final List<({String label, Color color})> types;
+  final int type;
 
   const _LibraryEntryEditor({
     required this.name,
     required this.tags,
     required this.suggestions,
     required this.accent,
+    required this.title,
+    required this.types,
+    required this.type,
   });
 
   @override
@@ -355,6 +372,7 @@ class _LibraryEntryEditorState extends State<_LibraryEntryEditor> {
   final TextEditingController _tagInput = TextEditingController();
   final FocusNode _tagFocus = FocusNode();
   late List<String> _tags = List.of(widget.tags);
+  late int _type = widget.type;
 
   @override
   void dispose() {
@@ -379,7 +397,8 @@ class _LibraryEntryEditorState extends State<_LibraryEntryEditor> {
         normalizeTags([..._tags, ..._tagInput.text.split(_tagSeparators)]);
     final name = _name.text.trim();
     Navigator.pop(
-        context, LibraryEntryEdit(name.isEmpty ? widget.name : name, tags));
+        context,
+        LibraryEntryEdit(name.isEmpty ? widget.name : name, tags, _type));
   }
 
   @override
@@ -402,7 +421,7 @@ class _LibraryEntryEditorState extends State<_LibraryEntryEditor> {
 
     return AlertDialog(
       backgroundColor: t.surfaceHigh,
-      title: Text(l.refEditSaved,
+      title: Text(widget.title ?? l.refEditSaved,
           style: TextStyle(
               fontSize: t.fontSize(10),
               letterSpacing: 2,
@@ -427,6 +446,24 @@ class _LibraryEntryEditorState extends State<_LibraryEntryEditor> {
                 ),
               ),
               const SizedBox(height: 16),
+              if (widget.types.isNotEmpty) ...[
+                Text(l.refTypeLabel, style: labelStyle),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 4,
+                  runSpacing: 4,
+                  children: [
+                    for (final (i, type) in widget.types.indexed)
+                      _TagChip(
+                        label: type.label,
+                        selected: i == _type,
+                        accent: type.color,
+                        onTap: () => setState(() => _type = i),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+              ],
               Text(l.refTagsLabel, style: labelStyle),
               const SizedBox(height: 6),
               if (_tags.isNotEmpty)

@@ -436,6 +436,7 @@
   "refClearFilters": "検索とタグの絞り込みをクリア",
   "refNoMatches": "検索に一致する項目がありません",
   "refEditSaved": "名前とタグを編集",
+  "refEditSavedReference": "名前・タイプ・タグを編集",
   "refTagsLabel": "タグ",
   "refAddTagHint": "タグを追加（カンマまたはEnterで区切る）",
 

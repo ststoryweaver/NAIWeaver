@@ -1353,6 +1353,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get refEditSaved => '编辑名称和标签';
 
   @override
+  String get refEditSavedReference => '编辑名称、类型和标签';
+
+  @override
   String get refTagsLabel => '标签';
 
   @override
