@@ -20,7 +20,7 @@
 - **Character Editor Mode**: Toggle between expanded (settings panel) and compact (shelf below prompt) modes via Settings
 - **Custom Resolution Dialog**: Enter arbitrary resolutions with automatic 64-snap validation; optionally save custom resolutions for reuse across sessions
 - **Seed Control**: Manual seed input with randomization toggle for reproducible or varied generations
-- **Widescreen Sidebar Layout**: Alternative layout mode that places the settings panel in a persistent sidebar, optimized for ultrawide and multi-monitor displays
+- **Widescreen Sidebar Layout**: Alternative layout mode that places the settings panel in a persistent sidebar you can drag to any width, optimized for ultrawide and multi-monitor displays
 
 ## Reference Systems
 - **Director Reference (Precise Reference)**: Upload reference images to guide character appearance or artistic style. Supports 3 reference types (Character, Style, Character & Style) with per-reference strength and fidelity sliders. 5 parallel API arrays. Shelf visibility toggleable via Settings. REF button provides quick-load popup for saved references.

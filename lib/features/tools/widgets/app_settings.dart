@@ -1388,7 +1388,10 @@ class _AppSettingsState extends State<AppSettings> {
   Widget _buildSidebarWidthSelector(VisionTokens t) {
     final themeNotifier = context.watch<ThemeNotifier>();
     final l = context.l;
-    final current = themeNotifier.sidebarWidthMode;
+    // Neither preset is active while a dragged width is.
+    final current = themeNotifier.sidebarCustomWidth == null
+        ? themeNotifier.sidebarWidthMode
+        : '';
     final layoutMode = themeNotifier.sidebarLayoutMode;
     if (layoutMode == 'never') return const SizedBox.shrink();
     return Padding(

@@ -28,6 +28,7 @@ class ThemeNotifier extends ChangeNotifier {
   String _sidebarLayoutMode = 'auto';
   String _sidebarPromptPosition = 'left';
   String _sidebarWidthMode = 'normal';
+  double? _sidebarCustomWidth;
 
   /// Temporary preview config (non-null while user is previewing edits).
   AppThemeConfig? _previewConfig;
@@ -48,6 +49,9 @@ class ThemeNotifier extends ChangeNotifier {
   String get sidebarLayoutMode => _sidebarLayoutMode;
   String get sidebarPromptPosition => _sidebarPromptPosition;
   String get sidebarWidthMode => _sidebarWidthMode;
+
+  /// The width the sidebar was dragged to; null = the [sidebarWidthMode] preset.
+  double? get sidebarCustomWidth => _sidebarCustomWidth;
 
   ThemeData get themeData => _buildThemeData(activeConfig);
 
@@ -104,6 +108,7 @@ class ThemeNotifier extends ChangeNotifier {
     _sidebarLayoutMode = _prefs.sidebarLayoutMode;
     _sidebarPromptPosition = _prefs.sidebarPromptPosition;
     _sidebarWidthMode = _prefs.sidebarWidthMode;
+    _sidebarCustomWidth = _prefs.sidebarCustomWidth;
 
     _tokens = VisionTokens(_activeConfig);
     notifyListeners();
@@ -261,10 +266,21 @@ class ThemeNotifier extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Picks a preset width, dropping a width set by dragging.
   Future<void> setSidebarWidthMode(String value) async {
     _sidebarWidthMode = value;
-    await _prefs.setSidebarWidthMode(value);
+    _sidebarCustomWidth = null;
     notifyListeners();
+    await _prefs.setSidebarWidthMode(value);
+    await _prefs.setSidebarCustomWidth(null);
+  }
+
+  /// Notifies before saving, so the sidebar doesn't jump back for a frame when
+  /// a drag ends.
+  Future<void> setSidebarCustomWidth(double? value) async {
+    _sidebarCustomWidth = value;
+    notifyListeners();
+    await _prefs.setSidebarCustomWidth(value);
   }
 
   // — Section order —

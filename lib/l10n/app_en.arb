@@ -1324,7 +1324,7 @@
   "settingsPromptLeft": "Left",
   "settingsPromptRight": "Right",
   "settingsSidebarWidth": "Sidebar Width",
-  "settingsSidebarWidthDesc": "Choose compact for a narrower sidebar panel",
+  "settingsSidebarWidthDesc": "Choose a preset, or drag the sidebar's edge. Double-click the edge to reset it",
   "settingsSidebarCompact": "Compact",
   "settingsSidebarNormal": "Normal",
 

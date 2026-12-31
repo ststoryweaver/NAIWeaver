@@ -71,6 +71,7 @@ class PreferencesService {
   static const String _keySidebarLayoutMode = 'sidebar_layout_mode';
   static const String _keySidebarPromptPosition = 'sidebar_prompt_position';
   static const String _keySidebarWidthMode = 'sidebar_width_mode';
+  static const String _keySidebarCustomWidth = 'sidebar_custom_width';
   static const String _keyWindowX = 'window_x';
   static const String _keyWindowY = 'window_y';
   static const String _keyWindowW = 'window_w';
@@ -603,6 +604,18 @@ class PreferencesService {
 
   Future<void> setSidebarWidthMode(String value) async {
     await _prefs.setString(_keySidebarWidthMode, value);
+  }
+
+  /// The width the sidebar was dragged to; null = the [sidebarWidthMode]
+  /// preset. Fits this screen, so it is not part of a settings backup.
+  double? get sidebarCustomWidth => _prefs.getDouble(_keySidebarCustomWidth);
+
+  Future<void> setSidebarCustomWidth(double? value) async {
+    if (value == null) {
+      await _prefs.remove(_keySidebarCustomWidth);
+    } else {
+      await _prefs.setDouble(_keySidebarCustomWidth, value);
+    }
   }
 
   // — Window state (desktop) —

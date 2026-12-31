@@ -7000,7 +7000,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsSidebarWidthDesc.
   ///
   /// In en, this message translates to:
-  /// **'Choose compact for a narrower sidebar panel'**
+  /// **'Choose a preset, or drag the sidebar\'s edge. Double-click the edge to reset it'**
   String get settingsSidebarWidthDesc;
 
   /// No description provided for @settingsSidebarCompact.

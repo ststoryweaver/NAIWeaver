@@ -1316,7 +1316,7 @@
   "settingsPromptLeft": "左侧",
   "settingsPromptRight": "右侧",
   "settingsSidebarWidth": "侧栏宽度",
-  "settingsSidebarWidthDesc": "选择紧凑模式以获得更窄的侧栏面板",
+  "settingsSidebarWidthDesc": "选择预设，或拖动侧栏边缘调整宽度。双击边缘可恢复",
   "settingsSidebarCompact": "紧凑",
   "settingsSidebarNormal": "标准",
 

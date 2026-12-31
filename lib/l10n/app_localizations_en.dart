@@ -3817,7 +3817,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsSidebarWidthDesc =>
-      'Choose compact for a narrower sidebar panel';
+      'Choose a preset, or drag the sidebar\'s edge. Double-click the edge to reset it';
 
   @override
   String get settingsSidebarCompact => 'Compact';

@@ -3738,7 +3738,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsSidebarWidth => 'サイドバー幅';
 
   @override
-  String get settingsSidebarWidthDesc => 'コンパクトでより狭いサイドバーパネルにします';
+  String get settingsSidebarWidthDesc =>
+      'プリセットを選ぶか、サイドバーの端をドラッグして調整します。端をダブルクリックで元に戻ります';
 
   @override
   String get settingsSidebarCompact => 'コンパクト';

@@ -29,6 +29,7 @@ import 'core/utils/wheel_scroll.dart';
 import 'core/widgets/help_dialog.dart';
 import 'core/widgets/pin_lock_gate.dart';
 import 'core/widgets/quick_action_overlay.dart';
+import 'core/widgets/resizable_sidebar.dart';
 import 'core/theme/theme_notifier.dart';
 import 'core/theme/theme_extensions.dart';
 import 'core/theme/vision_tokens.dart';
@@ -895,114 +896,111 @@ class _SimpleGeneratorAppState extends State<SimpleGeneratorApp> with SingleTick
     bool promptOnLeft,
   ) {
     final screenWidth = MediaQuery.of(context).size.width;
-    final widthMode = context.watch<ThemeNotifier>().sidebarWidthMode;
+    final themeNotifier = context.watch<ThemeNotifier>();
     final double sidebarWidth;
-    if (widthMode == 'compact') {
+    if (themeNotifier.sidebarCustomWidth case final custom?) {
+      sidebarWidth = custom;
+    } else if (themeNotifier.sidebarWidthMode == 'compact') {
       sidebarWidth = (screenWidth * 0.28).clamp(300.0, 380.0);
     } else {
       sidebarWidth = (screenWidth * 0.38).clamp(420.0, 560.0);
     }
 
-    return Row(
-      children: [
-        // Left sidebar
-        SizedBox(
-          width: sidebarWidth,
-          child: Container(
-            decoration: BoxDecoration(
-              color: t.surfaceHigh,
-              border: Border(right: BorderSide(color: t.borderStrong)),
-            ),
-            child: Column(
-              children: [
-                Expanded(
-                  child: ExpandedSettingsContent(
-                    inSidebar: true,
-                    onManageStyles: () {
-                      String? activeStyle;
-                      for (final name in notifier.state.activeStyleNames) {
-                        final style = notifier.state.styles.where((s) => s.name == name).firstOrNull;
-                        if (style != null && !style.isDefault) { activeStyle = name; break; }
-                      }
-                      activeStyle ??= notifier.state.activeStyleNames.isNotEmpty ? notifier.state.activeStyleNames.first : null;
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (context) => ToolsHubScreen(initialToolId: 'styles', initialStyleName: activeStyle)),
-                      );
-                    },
-                    onEditStyle: (styleName) {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(builder: (context) => ToolsHubScreen(initialToolId: 'styles', initialStyleName: styleName)),
-                      );
-                    },
-                    onSavePreset: () => _showSavePresetDialog(context, notifier),
-                  ),
-                ),
-                if (promptOnLeft && !isCascadeMode)
-                  Container(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                    decoration: BoxDecoration(
-                      color: t.surfaceHigh,
-                      border: Border(top: BorderSide(color: t.borderMedium)),
-                    ),
-                    child: _buildPromptArea(context, notifier, state, mobile, t, useSidebarStyle: true),
-                  ),
-              ],
-            ),
-          ),
+    return ResizableSidebar(
+      width: sidebarWidth,
+      onResized: themeNotifier.setSidebarCustomWidth,
+      onReset: () => themeNotifier.setSidebarCustomWidth(null),
+      sidebar: Container(
+        decoration: BoxDecoration(
+          color: t.surfaceHigh,
+          border: Border(right: BorderSide(color: t.borderStrong)),
         ),
-
-        // Right content area
-        Expanded(
-          child: Stack(
-            children: [
-              Positioned.fill(
-                bottom: (!promptOnLeft && !isCascadeMode) ? 115 : 0,
-                child: ImagePreviewViewer(
-                  generatedImage: state.generatedImage,
-                  isLoading: state.isLoading,
-                  isDragging: state.isDragging,
-                  pulseAnimation: _pulseAnimation,
-                ),
+        child: Column(
+          children: [
+            Expanded(
+              child: ExpandedSettingsContent(
+                inSidebar: true,
+                onManageStyles: () {
+                  String? activeStyle;
+                  for (final name in notifier.state.activeStyleNames) {
+                    final style = notifier.state.styles.where((s) => s.name == name).firstOrNull;
+                    if (style != null && !style.isDefault) { activeStyle = name; break; }
+                  }
+                  activeStyle ??= notifier.state.activeStyleNames.isNotEmpty ? notifier.state.activeStyleNames.first : null;
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (context) => ToolsHubScreen(initialToolId: 'styles', initialStyleName: activeStyle)),
+                  );
+                },
+                onEditStyle: (styleName) {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (context) => ToolsHubScreen(initialToolId: 'styles', initialStyleName: styleName)),
+                  );
+                },
+                onSavePreset: () => _showSavePresetDialog(context, notifier),
               ),
-
-              const Positioned.fill(child: QuickActionOverlay()),
-
-              // REF/VIBE rail on left edge of image area (next to sidebar)
-              if (state.showDirectorRefShelf || state.showVibeTransferShelf)
-                Positioned(
-                  left: 8,
-                  top: 8,
-                  child: SidebarRefVibeRail(
-                    showRef: state.showDirectorRefShelf,
-                    showVibe: state.showVibeTransferShelf,
-                  ),
+            ),
+            if (promptOnLeft && !isCascadeMode)
+              Container(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                decoration: BoxDecoration(
+                  color: t.surfaceHigh,
+                  border: Border(top: BorderSide(color: t.borderMedium)),
                 ),
-
-              if (isCascadeMode)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: MediaQuery.of(context).viewInsets.bottom > 0
-                      ? MediaQuery.of(context).viewInsets.bottom
-                      : 40.0 + MediaQuery.of(context).viewPadding.bottom,
-                  child: const CascadePlaybackView(),
-                ),
-
-              if (!promptOnLeft && !isCascadeMode)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: MediaQuery.of(context).viewInsets.bottom > 0
-                      ? MediaQuery.of(context).viewInsets.bottom
-                      : 40.0 + MediaQuery.of(context).viewPadding.bottom,
-                  child: _buildPromptArea(context, notifier, state, mobile, t),
-                ),
-            ],
-          ),
+                child: _buildPromptArea(context, notifier, state, mobile, t, useSidebarStyle: true),
+              ),
+          ],
         ),
-      ],
+      ),
+
+      // Right content area
+      content: Stack(
+        children: [
+          Positioned.fill(
+            bottom: (!promptOnLeft && !isCascadeMode) ? 115 : 0,
+            child: ImagePreviewViewer(
+              generatedImage: state.generatedImage,
+              isLoading: state.isLoading,
+              isDragging: state.isDragging,
+              pulseAnimation: _pulseAnimation,
+            ),
+          ),
+
+          const Positioned.fill(child: QuickActionOverlay()),
+
+          // REF/VIBE rail on left edge of image area (next to sidebar)
+          if (state.showDirectorRefShelf || state.showVibeTransferShelf)
+            Positioned(
+              left: 8,
+              top: 8,
+              child: SidebarRefVibeRail(
+                showRef: state.showDirectorRefShelf,
+                showVibe: state.showVibeTransferShelf,
+              ),
+            ),
+
+          if (isCascadeMode)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: MediaQuery.of(context).viewInsets.bottom > 0
+                  ? MediaQuery.of(context).viewInsets.bottom
+                  : 40.0 + MediaQuery.of(context).viewPadding.bottom,
+              child: const CascadePlaybackView(),
+            ),
+
+          if (!promptOnLeft && !isCascadeMode)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: MediaQuery.of(context).viewInsets.bottom > 0
+                  ? MediaQuery.of(context).viewInsets.bottom
+                  : 40.0 + MediaQuery.of(context).viewPadding.bottom,
+              child: _buildPromptArea(context, notifier, state, mobile, t),
+            ),
+        ],
+      ),
     );
   }
 

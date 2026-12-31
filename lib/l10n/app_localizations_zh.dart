@@ -3721,7 +3721,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsSidebarWidth => '侧栏宽度';
 
   @override
-  String get settingsSidebarWidthDesc => '选择紧凑模式以获得更窄的侧栏面板';
+  String get settingsSidebarWidthDesc => '选择预设，或拖动侧栏边缘调整宽度。双击边缘可恢复';
 
   @override
   String get settingsSidebarCompact => '紧凑';

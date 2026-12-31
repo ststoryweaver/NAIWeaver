@@ -26,6 +26,7 @@ void main() {
         'pin_biometric_enabled': true,
         // excluded — device local
         'window_x': 100.0,
+        'sidebar_custom_width': 640.0,
         'custom_output_dir': '/Users/me/out',
         'export_folder_path': '/Users/me/exports',
       });
@@ -43,6 +44,7 @@ void main() {
       expect(exported.containsKey('pin_lock_hash'), isFalse);
       expect(exported.containsKey('pin_biometric_enabled'), isFalse);
       expect(exported.containsKey('window_x'), isFalse);
+      expect(exported.containsKey('sidebar_custom_width'), isFalse);
       expect(exported.containsKey('custom_output_dir'), isFalse);
       expect(exported.containsKey('export_folder_path'), isFalse);
     });

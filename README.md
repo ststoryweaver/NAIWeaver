@@ -22,7 +22,7 @@ Check out the github page to test it out, https://ststoryweaver.github.io/NAIWea
 - PNG metadata round-trip — settings embedded in images, re-importable via drag-and-drop or by pasting the file
 - Seed control with randomization toggle for reproducible generations
 - Duplicate generation detection with warning snackbar and quick randomize action
-- Widescreen sidebar layout mode for ultrawide and multi-monitor setups
+- Widescreen sidebar layout mode for ultrawide and multi-monitor setups, with a sidebar you can drag to any width
 - Keyboard shortcuts: Ctrl+Enter to generate, Alt+Left/Right to cycle styles, Ctrl+Up/Down to adjust tag weight, canvas tool shortcuts
 - Steps and CFG are remembered per model family (V4.5 / V5), and a style can carry its own steps/CFG override that applies while it is selected
 - Prompt styles declare which model family they work with (V4.5, V5 or both); the STYLES panel, cascade beats and style cycling only offer styles made for the active model

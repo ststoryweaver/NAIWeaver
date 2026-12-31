@@ -1243,7 +1243,7 @@
   "settingsPromptLeft": "左",
   "settingsPromptRight": "右",
   "settingsSidebarWidth": "サイドバー幅",
-  "settingsSidebarWidthDesc": "コンパクトでより狭いサイドバーパネルにします",
+  "settingsSidebarWidthDesc": "プリセットを選ぶか、サイドバーの端をドラッグして調整します。端をダブルクリックで元に戻ります",
   "settingsSidebarCompact": "コンパクト",
   "settingsSidebarNormal": "通常",
 
