@@ -11,6 +11,9 @@
 #
 # Usage: scripts/provide-onnxruntime.sh windows|linux
 set -euo pipefail
+# Without this a failure inside "$(fetch ...)", a wrong checksum included, is
+# ignored and the script carries on.
+shopt -s inherit_errexit
 
 PLATFORM="${1:?usage: provide-onnxruntime.sh windows|linux}"
 VERSION="1.22.0"
@@ -29,7 +32,14 @@ fetch() { # name sha -> extracted dir
     "https://api.nuget.org/v3-flatcontainer/$name/$VERSION/$name.$VERSION.nupkg"
   echo "$sha  $file" | sha256sum -c - >&2
   mkdir -p "$WORK/$name"
-  unzip -q -o "$file" -d "$WORK/$name"
+  if command -v unzip >/dev/null; then
+    unzip -q -o "$file" -d "$WORK/$name"
+  else
+    # GitHub's Windows image has had no unzip since December 2026. The tar that
+    # comes with Windows reads zip files; Git Bash's own tar does not.
+    "$(cygpath -u "$SYSTEMROOT")/System32/tar.exe" \
+      -xf "$(cygpath -w "$file")" -C "$(cygpath -w "$WORK/$name")"
+  fi
   echo "$WORK/$name"
 }
 
