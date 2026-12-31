@@ -193,8 +193,7 @@ class StyleStorage {
   static Future<bool> saveStyles(
       String filePath, List<PromptStyle> styles) async {
     try {
-      final jsonString = jsonEncode(styles.map((s) => s.toJson()).toList());
-      await _store.save(filePath, jsonString);
+      await _store.save(filePath, List.of(styles).map((s) => s.toJson()));
       return true;
     } catch (e) {
       debugPrint('Error saving styles: $e');
@@ -206,8 +205,8 @@ class StyleStorage {
   static Future<List<PromptStyle>> resetToDefaults(String filePath) async {
     try {
       final content = await rootBundle.loadString('prompt_styles.json');
-      await _store.replace(filePath, content);
       final List<dynamic> jsonList = jsonDecode(content);
+      await _store.replace(filePath, jsonList);
       return jsonList.map((j) => PromptStyle.fromJson(j)).toList();
     } catch (e) {
       debugPrint('Error resetting styles: $e');

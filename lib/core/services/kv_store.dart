@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -38,6 +39,16 @@ class KvStore {
     }
     return backend.readFileBytes(path);
   }
+
+  /// The size in bytes of the file at [path]; 0 when there is none, or on web.
+  static int fileSize(String path) => backend.fileSize(path);
+
+  /// The lines of the file at [path] that follow [after], read from disk as
+  /// they are asked for. Nothing when the file is missing or does not start
+  /// with [after], or on web, where values are not read in pieces.
+  static Stream<Uint8List> readLines(
+          {required String path, required String after}) =>
+      backend.readFileLines(path, after);
 
   /// Keeps [bytes] (data that could not be parsed) next to the original: a
   /// `<path>.corrupt-<timestamp>` file, or on web a key named the same way.
@@ -88,6 +99,23 @@ class KvStore {
       return;
     }
     await backend.writeFileString(path, value);
+  }
+
+  /// Stores UTF-8 text given in pieces. On native each piece is asked for and
+  /// written before the next, so the whole text is never in memory.
+  static Future<void> writeChunks({
+    required String path,
+    required String prefsKey,
+    required Iterable<List<int>> chunks,
+  }) async {
+    if (kIsWeb) {
+      final all = BytesBuilder(copy: false);
+      chunks.forEach(all.add);
+      await writeString(
+          path: path, prefsKey: prefsKey, value: utf8.decode(all.takeBytes()));
+      return;
+    }
+    await backend.writeFileChunks(path, chunks);
   }
 
   static Future<void> remove({

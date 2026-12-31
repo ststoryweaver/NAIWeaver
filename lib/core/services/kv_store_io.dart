@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
@@ -16,6 +18,45 @@ Future<Uint8List?> readFileBytes(String path) async {
   if (!await f.exists()) return null;
   final bytes = await f.readAsBytes();
   return bytes.isEmpty ? null : bytes;
+}
+
+/// The size of [path] in bytes, 0 when it is missing or can't be examined.
+int fileSize(String path) {
+  final stat = FileStat.statSync(path);
+  return stat.type == FileSystemEntityType.file ? stat.size : 0;
+}
+
+/// How much [readFileLines] and [writeFileChunks] read or write at once. Each
+/// time is a trip through the event loop, which on a phone costs more than
+/// moving the data does.
+const int _blockSize = 1 << 20;
+
+/// The lines of [path] after its first characters [after], without their line
+/// breaks. Nothing when the file is missing or starts differently.
+Stream<Uint8List> readFileLines(String path, String after) async* {
+  final f = File(path);
+  if (!await f.exists()) return;
+  final prefix = utf8.encode(after);
+  final input = await f.open();
+  try {
+    if (!listEquals(await input.read(prefix.length), prefix)) return;
+    final line = BytesBuilder(copy: false);
+    while (true) {
+      final block = await input.read(_blockSize);
+      if (block.isEmpty) break;
+      var start = 0;
+      for (var i = 0; i < block.length; i++) {
+        if (block[i] != 0x0A) continue;
+        line.add(Uint8List.sublistView(block, start, i));
+        yield line.takeBytes();
+        start = i + 1;
+      }
+      if (start < block.length) line.add(Uint8List.sublistView(block, start));
+    }
+    if (line.isNotEmpty) yield line.takeBytes();
+  } finally {
+    await input.close();
+  }
 }
 
 /// The running copy per path, so two loads of the same bad file at once do not
@@ -62,6 +103,24 @@ Future<void> writeFileString(String path, String value) =>
 /// Writes [bytes] to [path] atomically (see [writeFileAtomic]).
 Future<void> writeFileBytes(String path, List<int> bytes) =>
     writeFileAtomic(path, (f) => f.writeAsBytes(bytes, flush: true));
+
+/// Writes [chunks] one after another to [path], atomically (see
+/// [writeFileAtomic]).
+Future<void> writeFileChunks(String path, Iterable<List<int>> chunks) =>
+    writeFileAtomic(path, (f) async {
+      final out = await f.open(mode: FileMode.writeOnly);
+      try {
+        final block = BytesBuilder(copy: false);
+        for (final chunk in chunks) {
+          block.add(chunk);
+          if (block.length >= _blockSize) await out.writeFrom(block.takeBytes());
+        }
+        await out.writeFrom(block.takeBytes());
+        await out.flush();
+      } finally {
+        await out.close();
+      }
+    });
 
 int _tmpCounter = 0;
 

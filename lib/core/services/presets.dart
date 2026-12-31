@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import '../../features/director_ref/models/director_reference.dart';
 import '../../features/vibe_transfer/models/vibe_transfer.dart';
@@ -138,8 +137,9 @@ class PresetStorage {
   static Future<bool> savePresets(
       String filePath, List<GenerationPreset> presets) async {
     try {
-      final jsonList = presets.map((p) => p.toJson()).toList();
-      await _store.save(filePath, json.encode(jsonList));
+      // Lazy, so only one preset's images are encoded at a time. A copy of the
+      // list, because the caller may change it while the file is written.
+      await _store.save(filePath, List.of(presets).map((p) => p.toJson()));
       return true;
     } catch (e) {
       debugPrint("Error saving presets: $e");
